@@ -1,0 +1,1188 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sơ đồ luồng MktPro</title><style>
+:root{--ink:#18323b;--green:#146253;--muted:#506b72;--border:#cbdad7;--paper:#fff;--wash:#f2f6f4;color-scheme:light}*{box-sizing:border-box}html{scroll-padding-top:1rem}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.68 'Segoe UI',Arial,sans-serif}header{background:#123e3c;color:#fff;padding:2.4rem max(5vw,calc((100vw - 1320px)/2));border-bottom:6px solid #8dc8a8}header small{font-size:.85rem;color:#d2e7d6}h1{font-size:clamp(2rem,4vw,3.2rem);line-height:1.13;margin:.45em 0 .25em;letter-spacing:-.035em}header p{max-width:780px;margin:.7em 0}.layout{max-width:1370px;margin:auto;display:grid;grid-template-columns:245px minmax(0,1fr);gap:clamp(2rem,4vw,5rem);padding:2rem 4vw 6rem}.toc{position:sticky;top:12px;max-height:95vh;overflow:auto;font-size:.89rem;padding-right:.65rem}.toc a{display:block;padding:.27rem 0;border-bottom:1px solid #e4ece9;text-decoration:none}.toc a:hover,a:hover{text-decoration:underline;color:#073d36}.toc a.cross{margin:1em 0;font-weight:700}.toc .sub{padding-left:.75rem;font-size:.82rem}.toc summary{font-size:1.05rem;font-weight:700;cursor:pointer}main{min-width:0}article{padding:.1rem 0 1.1rem;border-bottom:1px solid var(--border)}h2,h3{line-height:1.28;letter-spacing:-.018em;text-wrap:balance}h2{font-size:1.7rem;margin:1.15em 0 .55em;color:#153e3b}article:first-child h2{margin-top:.4em}h3{margin:1.55em 0 .5em;font-size:1.22rem}a{color:var(--green);text-underline-offset:.15em}p{margin:.7em 0}li{margin:.55em 0}ol,ul{padding-inline-start:1.6em}li::marker{font-weight:700;color:#236959}.table-wrap{overflow:auto;margin:.9em 0}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{padding:.56rem .7rem;vertical-align:top;text-align:left;border-bottom:1px solid var(--border)}th{background:#e0ede6}tbody tr:nth-child(even){background:#f7faf8}pre{background:#edf3f3;padding:1rem;overflow:auto;font-size:.85rem}code{font-family:Consolas,monospace;overflow-wrap:anywhere}figure{margin:1.3rem 0;background:#f4f8f5;padding:.8rem;border:1px solid var(--border);border-radius:.4rem}figcaption{color:#415f60;font-size:.91rem;margin-top:.45em}.pic{display:block;cursor:zoom-in;width:fit-content;max-width:100%;border:0;padding:0;margin:auto;background:transparent}.pic img{max-width:100%;height:auto;display:block}.graph-scroll{overflow:auto}.graph-scroll svg{display:block;width:auto;max-width:100%;height:auto;margin:auto}.screenAction{font:inherit;color:var(--green);background:white;border:1px solid var(--border);padding:.35em .75em;border-radius:4px;cursor:pointer}dialog{background:white;color:var(--ink);padding:.7rem;max-width:96vw;max-height:95vh;border:1px solid var(--border)}dialog::backdrop{background:#092424b8}dialog img{display:block;max-width:100%;height:auto}dialog button{display:block;margin:0 0 .5em auto}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #b47516}footer{padding:1rem 5vw;background:var(--wash)}@media(max-width:800px){.layout{display:block;padding:1rem 5vw 3rem}.toc{position:static;max-height:none;background:var(--wash);padding:.7rem 1rem;margin-bottom:2rem}.toc .cross{display:inline-block}.graph-scroll svg{max-width:none;min-width:0}.graph-scroll{padding-bottom:.3rem}th,td{min-width:95px}h2{font-size:1.45rem}}
+@media print{@page{size:A4;margin:15mm}body{font-size:10.5pt;line-height:1.44}header{padding:1rem 0;background:white;color:#143d36;border-bottom:2px solid #40685c}header small{color:#305950}.layout{display:block;padding:0}.toc,footer,dialog{display:none!important}article{break-before:auto}h2,h3{break-after:avoid}p,li{orphans:3;widows:3}.table-wrap,.graph-scroll,pre{overflow:visible}pre{white-space:pre-wrap}figure{break-inside:avoid;background:white;padding:.35rem}.graph-scroll svg{max-height:175mm;max-width:100%}img{max-height:125mm;object-fit:contain}tr{break-inside:avoid}thead{display:table-header-group}body.flow article:not(:first-child){break-before:page}a{color:inherit}}
+</style></head><body class="flow"><header><small>PandaWind MktPro · 30/11/2026</small><h1>Sơ đồ luồng MktPro</h1><p>Chín sơ đồ theo công việc, từ nguồn dữ liệu đầu vào đến kết quả người vận hành cần kiểm tra.</p></header><div class="layout"><aside><nav class="toc" aria-label="Mục lục"><details open><summary>Mục lục</summary><a href="#ban-do">Chọn màn hình theo mục tiêu</a><a href="#truy-cap">Đăng nhập và kiểm tra quyền</a><a href="#luong-intraday">Từ nguồn số liệu đến Intraday</a><a href="#chot-so">Chốt số và đọc lợi nhuận</a><a href="#so-version">Từ ngày cài đến so sánh phiên bản</a><a href="#tao-goi">Từ template đến package sẵn sàng</a><a href="#tao-campaign">Tạo nhiều chiến dịch và theo dõi kết quả</a><a href="#lich-meta">Quy tắc dự kiến và lịch thực thi Meta</a><a href="#xuat-bang">Xuất và bàn giao báo cáo</a><a href="#pham-vi">Phạm vi kiểm tra</a></details><a class="cross" href="user-guide.html">Mở hướng dẫn thao tác ↗</a><button class="screenAction" data-print>In / Lưu PDF</button></nav></aside><main><article id="ban-do"><h2>Chọn màn hình theo mục tiêu</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="601pt" height="261pt"
+ viewBox="0.00 0.00 601.00 261.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 249.8)">
+<!-- start -->
+<g class="node">
+<title>start</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M293.95,-236.29C293.95,-236.29 188.08,-211.71 188.08,-211.71 182.24,-210.36 182.24,-207.64 188.08,-206.29 188.08,-206.29 293.95,-181.71 293.95,-181.71 299.79,-180.36 311.48,-180.36 317.33,-181.71 317.33,-181.71 423.19,-206.29 423.19,-206.29 429.03,-207.64 429.03,-210.36 423.19,-211.71 423.19,-211.71 317.33,-236.29 317.33,-236.29 311.48,-237.64 299.79,-237.64 293.95,-236.29"/>
+<text xml:space="preserve" text-anchor="middle" x="305.64" y="-205.1" font-family="Arial" font-size="13.00" fill="#132f3b">Bạn cần làm gì?</text>
+</g>
+<!-- r -->
+<g class="node">
+<title>r</title>
+<path fill="#eef3f6" stroke="#526f80" d="M178.24,-139.8C178.24,-139.8 39.03,-139.8 39.03,-139.8 33.03,-139.8 27.03,-133.8 27.03,-127.8 27.03,-127.8 27.03,-115.8 27.03,-115.8 27.03,-109.8 33.03,-103.8 39.03,-103.8 39.03,-103.8 178.24,-103.8 178.24,-103.8 184.24,-103.8 190.24,-109.8 190.24,-115.8 190.24,-115.8 190.24,-127.8 190.24,-127.8 190.24,-133.8 184.24,-139.8 178.24,-139.8"/>
+<text xml:space="preserve" text-anchor="middle" x="108.64" y="-117.9" font-family="Arial" font-size="13.00" fill="#132f3b">Theo dõi hoặc đối soát</text>
+</g>
+<!-- start&#45;&gt;r -->
+<g class="edge">
+<title>start&#45;&gt;r</title>
+<path fill="none" stroke="#526f80" d="M261.43,-188.88C230.37,-175.45 188.83,-157.48 156.91,-143.68"/>
+<polygon fill="#526f80" stroke="#526f80" points="158.01,-141.41 150.4,-140.86 156.01,-146.03 158.01,-141.41"/>
+<text xml:space="preserve" text-anchor="middle" x="227" y="-156.1" font-family="Arial" font-size="11.00" fill="#284b59">Số liệu</text>
+</g>
+<!-- c -->
+<g class="node">
+<title>c</title>
+<path fill="#eef3f6" stroke="#526f80" d="M372.36,-139.8C372.36,-139.8 238.91,-139.8 238.91,-139.8 232.91,-139.8 226.91,-133.8 226.91,-127.8 226.91,-127.8 226.91,-115.8 226.91,-115.8 226.91,-109.8 232.91,-103.8 238.91,-103.8 238.91,-103.8 372.36,-103.8 372.36,-103.8 378.36,-103.8 384.36,-109.8 384.36,-115.8 384.36,-115.8 384.36,-127.8 384.36,-127.8 384.36,-133.8 378.36,-139.8 372.36,-139.8"/>
+<text xml:space="preserve" text-anchor="middle" x="305.64" y="-117.9" font-family="Arial" font-size="13.00" fill="#132f3b">Vận hành chiến dịch</text>
+</g>
+<!-- start&#45;&gt;c -->
+<g class="edge">
+<title>start&#45;&gt;c</title>
+<path fill="none" stroke="#526f80" d="M305.64,-178.68C305.64,-168.9 305.64,-158.09 305.64,-148.6"/>
+<polygon fill="#526f80" stroke="#526f80" points="308.16,-148.7 305.64,-141.5 303.12,-148.7 308.16,-148.7"/>
+<text xml:space="preserve" text-anchor="middle" x="334.07" y="-156.1" font-family="Arial" font-size="11.00" fill="#284b59">Quảng cáo</text>
+</g>
+<!-- a -->
+<g class="node">
+<title>a</title>
+<path fill="#eef3f6" stroke="#526f80" d="M567.41,-139.8C567.41,-139.8 423.87,-139.8 423.87,-139.8 417.87,-139.8 411.87,-133.8 411.87,-127.8 411.87,-127.8 411.87,-115.8 411.87,-115.8 411.87,-109.8 417.87,-103.8 423.87,-103.8 423.87,-103.8 567.41,-103.8 567.41,-103.8 573.41,-103.8 579.41,-109.8 579.41,-115.8 579.41,-115.8 579.41,-127.8 579.41,-127.8 579.41,-133.8 573.41,-139.8 567.41,-139.8"/>
+<text xml:space="preserve" text-anchor="middle" x="495.64" y="-117.9" font-family="Arial" font-size="13.00" fill="#132f3b">Quản trị / nạp dữ liệu</text>
+</g>
+<!-- start&#45;&gt;a -->
+<g class="edge">
+<title>start&#45;&gt;a</title>
+<path fill="none" stroke="#526f80" d="M348.75,-188.67C378.73,-175.22 418.65,-157.32 449.31,-143.58"/>
+<polygon fill="#526f80" stroke="#526f80" points="449.97,-146.04 455.51,-140.79 447.91,-141.44 449.97,-146.04"/>
+<text xml:space="preserve" text-anchor="middle" x="448.62" y="-156.1" font-family="Arial" font-size="11.00" fill="#284b59">Hệ thống</text>
+</g>
+<!-- rr -->
+<g class="node">
+<title>rr</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M169.27,-76.8C169.27,-76.8 12,-76.8 12,-76.8 6,-76.8 0,-70.8 0,-64.8 0,-64.8 0,-12 0,-12 0,-6 6,0 12,0 12,0 169.27,0 169.27,0 175.27,0 181.27,-6 181.27,-12 181.27,-12 181.27,-64.8 181.27,-64.8 181.27,-70.8 175.27,-76.8 169.27,-76.8"/>
+<text xml:space="preserve" text-anchor="middle" x="90.64" y="-57.9" font-family="Arial" font-size="13.00" fill="#132f3b">Intraday • Cutoff • Cohort</text>
+<text xml:space="preserve" text-anchor="middle" x="90.64" y="-42.3" font-family="Arial" font-size="13.00" fill="#132f3b">Channel • Product Metrics</text>
+<text xml:space="preserve" text-anchor="middle" x="90.64" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Compare App Version</text>
+<text xml:space="preserve" text-anchor="middle" x="90.64" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">Monetization • Business</text>
+</g>
+<!-- r&#45;&gt;rr -->
+<g class="edge">
+<title>r&#45;&gt;rr</title>
+<path fill="none" stroke="#526f80" d="M104.82,-103.54C103.61,-98.09 102.22,-91.79 100.79,-85.32"/>
+<polygon fill="#526f80" stroke="#526f80" points="103.31,-85.03 99.29,-78.55 98.39,-86.12 103.31,-85.03"/>
+</g>
+<!-- cc -->
+<g class="node">
+<title>cc</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M398.01,-69C398.01,-69 213.26,-69 213.26,-69 207.26,-69 201.26,-63 201.26,-57 201.26,-57 201.26,-19.8 201.26,-19.8 201.26,-13.8 207.26,-7.8 213.26,-7.8 213.26,-7.8 398.01,-7.8 398.01,-7.8 404.01,-7.8 410.01,-13.8 410.01,-19.8 410.01,-19.8 410.01,-57 410.01,-57 410.01,-63 404.01,-69 398.01,-69"/>
+<text xml:space="preserve" text-anchor="middle" x="305.64" y="-50.1" font-family="Arial" font-size="13.00" fill="#132f3b">Template • Package</text>
+<text xml:space="preserve" text-anchor="middle" x="305.64" y="-34.5" font-family="Arial" font-size="13.00" fill="#132f3b">Tactic • Creative Hub</text>
+<text xml:space="preserve" text-anchor="middle" x="305.64" y="-18.9" font-family="Arial" font-size="13.00" fill="#132f3b">Bulk Launch trong Creative Hub</text>
+</g>
+<!-- c&#45;&gt;cc -->
+<g class="edge">
+<title>c&#45;&gt;cc</title>
+<path fill="none" stroke="#526f80" d="M305.64,-103.54C305.64,-96.04 305.64,-86.93 305.64,-77.96"/>
+<polygon fill="#526f80" stroke="#526f80" points="308.16,-78.18 305.64,-70.98 303.12,-78.18 308.16,-78.18"/>
+</g>
+<!-- aa -->
+<g class="node">
+<title>aa</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M565.65,-61.2C565.65,-61.2 441.62,-61.2 441.62,-61.2 435.62,-61.2 429.62,-55.2 429.62,-49.2 429.62,-49.2 429.62,-27.6 429.62,-27.6 429.62,-21.6 435.62,-15.6 441.62,-15.6 441.62,-15.6 565.65,-15.6 565.65,-15.6 571.65,-15.6 577.65,-21.6 577.65,-27.6 577.65,-27.6 577.65,-49.2 577.65,-49.2 577.65,-55.2 571.65,-61.2 565.65,-61.2"/>
+<text xml:space="preserve" text-anchor="middle" x="503.64" y="-42.3" font-family="Arial" font-size="13.00" fill="#132f3b">Nhập Dữ Liệu Thật</text>
+<text xml:space="preserve" text-anchor="middle" x="503.64" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Administration</text>
+</g>
+<!-- a&#45;&gt;aa -->
+<g class="edge">
+<title>a&#45;&gt;aa</title>
+<path fill="none" stroke="#526f80" d="M497.33,-103.54C498.29,-93.79 499.52,-81.33 500.63,-69.99"/>
+<polygon fill="#526f80" stroke="#526f80" points="503.11,-70.51 501.31,-63.1 498.1,-70.02 503.11,-70.51"/>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Bạn cần làm gì? → Theo dõi hoặc đối soát (Số liệu).</li><li>Bạn cần làm gì? → Vận hành chiến dịch (Quảng cáo).</li><li>Bạn cần làm gì? → Quản trị / nạp dữ liệu (Hệ thống).</li><li>Theo dõi hoặc đối soát → Intraday • Cutoff • Cohort Channel • Product Metrics Compare App Version Monetization • Business.</li><li>Vận hành chiến dịch → Template • Package Tactic • Creative Hub Bulk Launch trong Creative Hub.</li><li>Quản trị / nạp dữ liệu → Nhập Dữ Liệu Thật Administration.</li></ul></details>
+<p>Bắt đầu bằng câu hỏi nghiệp vụ. <strong>Intraday</strong> trả lời “giờ này hôm nay đang thế nào?”. <strong>Cutoff</strong> trả lời “ngày này đã chốt bao nhiêu?”. <strong>Cohort / Channel / Product</strong> theo dõi một nhóm người dùng hoặc phiên bản. Với câu hỏi về lợi nhuận cuối kỳ, cần cả phạm vi doanh thu Organic và chi phí hạ tầng. <a href="user-guide.html#bat-dau">Mở bảng tra công việc</a>.</p>
+</article><article id="truy-cap"><h2>Đăng nhập và kiểm tra quyền</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="571pt" height="576pt"
+ viewBox="0.00 0.00 571.00 576.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 564.8)">
+<!-- s -->
+<g class="node">
+<title>s</title>
+<path fill="#eef3f6" stroke="#526f80" d="M297.63,-554C297.63,-554 248.02,-554 248.02,-554 242.02,-554 236.02,-548 236.02,-542 236.02,-542 236.02,-530 236.02,-530 236.02,-524 242.02,-518 248.02,-518 248.02,-518 297.63,-518 297.63,-518 303.63,-518 309.63,-524 309.63,-530 309.63,-530 309.63,-542 309.63,-542 309.63,-548 303.63,-554 297.63,-554"/>
+<text xml:space="preserve" text-anchor="middle" x="272.83" y="-532.1" font-family="Arial" font-size="13.00" fill="#132f3b">Mở web</text>
+</g>
+<!-- q -->
+<g class="node">
+<title>q</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M261.07,-488.57C261.07,-488.57 139.43,-463.43 139.43,-463.43 133.55,-462.21 133.55,-459.79 139.43,-458.57 139.43,-458.57 261.07,-433.43 261.07,-433.43 266.95,-432.21 278.7,-432.21 284.58,-433.43 284.58,-433.43 406.22,-458.57 406.22,-458.57 412.1,-459.79 412.1,-462.21 406.22,-463.43 406.22,-463.43 284.58,-488.57 284.58,-488.57 278.7,-489.79 266.95,-489.79 261.07,-488.57"/>
+<text xml:space="preserve" text-anchor="middle" x="272.83" y="-457.1" font-family="Arial" font-size="13.00" fill="#132f3b">Phiên còn hiệu lực?</text>
+</g>
+<!-- s&#45;&gt;q -->
+<g class="edge">
+<title>s&#45;&gt;q</title>
+<path fill="none" stroke="#526f80" d="M272.83,-517.7C272.83,-512.31 272.83,-506.14 272.83,-499.91"/>
+<polygon fill="#526f80" stroke="#526f80" points="275.35,-500.16 272.83,-492.96 270.31,-500.16 275.35,-500.16"/>
+</g>
+<!-- l -->
+<g class="node">
+<title>l</title>
+<path fill="#eef3f6" stroke="#526f80" d="M282.93,-391.8C282.93,-391.8 104.72,-391.8 104.72,-391.8 98.72,-391.8 92.72,-385.8 92.72,-379.8 92.72,-379.8 92.72,-367.8 92.72,-367.8 92.72,-361.8 98.72,-355.8 104.72,-355.8 104.72,-355.8 282.93,-355.8 282.93,-355.8 288.93,-355.8 294.93,-361.8 294.93,-367.8 294.93,-367.8 294.93,-379.8 294.93,-379.8 294.93,-385.8 288.93,-391.8 282.93,-391.8"/>
+<text xml:space="preserve" text-anchor="middle" x="193.83" y="-369.9" font-family="Arial" font-size="13.00" fill="#132f3b">Nhập username và mật khẩu</text>
+</g>
+<!-- q&#45;&gt;l -->
+<g class="edge">
+<title>q&#45;&gt;l</title>
+<path fill="none" stroke="#526f80" d="M249.98,-435.36C239.13,-423.66 226.24,-409.76 215.55,-398.23"/>
+<polygon fill="#526f80" stroke="#526f80" points="217.63,-396.77 210.89,-393.2 213.94,-400.19 217.63,-396.77"/>
+<text xml:space="preserve" text-anchor="middle" x="246.47" y="-408.1" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- v -->
+<g class="node">
+<title>v</title>
+<path fill="#eef3f6" stroke="#526f80" d="M417.1,-212.6C417.1,-212.6 260.55,-212.6 260.55,-212.6 254.55,-212.6 248.55,-206.6 248.55,-200.6 248.55,-200.6 248.55,-188.6 248.55,-188.6 248.55,-182.6 254.55,-176.6 260.55,-176.6 260.55,-176.6 417.1,-176.6 417.1,-176.6 423.1,-176.6 429.1,-182.6 429.1,-188.6 429.1,-188.6 429.1,-200.6 429.1,-200.6 429.1,-206.6 423.1,-212.6 417.1,-212.6"/>
+<text xml:space="preserve" text-anchor="middle" x="338.83" y="-190.7" font-family="Arial" font-size="13.00" fill="#132f3b">Vào trang / mở chức năng</text>
+</g>
+<!-- q&#45;&gt;v -->
+<g class="edge">
+<title>q&#45;&gt;v</title>
+<path fill="none" stroke="#526f80" d="M287.14,-433.78C293.39,-421.37 300.31,-406.15 304.83,-391.8 323.53,-332.43 332.74,-259.51 336.56,-221.48"/>
+<polygon fill="#526f80" stroke="#526f80" points="339.05,-221.94 337.23,-214.53 334.03,-221.46 339.05,-221.94"/>
+<text xml:space="preserve" text-anchor="middle" x="327.34" y="-332.9" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- u -->
+<g class="node">
+<title>u</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M142.05,-314.3C142.05,-314.3 11.78,-288.9 11.78,-288.9 5.89,-287.75 5.89,-285.45 11.78,-284.3 11.78,-284.3 142.05,-258.9 142.05,-258.9 147.94,-257.75 159.72,-257.75 165.6,-258.9 165.6,-258.9 295.87,-284.3 295.87,-284.3 301.76,-285.45 301.76,-287.75 295.87,-288.9 295.87,-288.9 165.6,-314.3 165.6,-314.3 159.72,-315.45 147.94,-315.45 142.05,-314.3"/>
+<text xml:space="preserve" text-anchor="middle" x="153.83" y="-282.7" font-family="Arial" font-size="13.00" fill="#132f3b">Xác thực thành công?</text>
+</g>
+<!-- l&#45;&gt;u -->
+<g class="edge">
+<title>l&#45;&gt;u</title>
+<path fill="none" stroke="#526f80" d="M185.73,-355.56C181.24,-346 175.5,-333.76 170.12,-322.31"/>
+<polygon fill="#526f80" stroke="#526f80" points="172.46,-321.36 167.12,-315.92 167.9,-323.51 172.46,-321.36"/>
+</g>
+<!-- err -->
+<g class="node">
+<title>err</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M216.95,-217.4C216.95,-217.4 38.7,-217.4 38.7,-217.4 32.7,-217.4 26.7,-211.4 26.7,-205.4 26.7,-205.4 26.7,-183.8 26.7,-183.8 26.7,-177.8 32.7,-171.8 38.7,-171.8 38.7,-171.8 216.95,-171.8 216.95,-171.8 222.95,-171.8 228.95,-177.8 228.95,-183.8 228.95,-183.8 228.95,-205.4 228.95,-205.4 228.95,-211.4 222.95,-217.4 216.95,-217.4"/>
+<text xml:space="preserve" text-anchor="middle" x="127.83" y="-198.5" font-family="Arial" font-size="13.00" fill="#132f3b">Kiểm tra tài khoản</text>
+<text xml:space="preserve" text-anchor="middle" x="127.83" y="-182.9" font-family="Arial" font-size="13.00" fill="#132f3b">hoặc thông báo thời gian chờ</text>
+</g>
+<!-- u&#45;&gt;err -->
+<g class="edge">
+<title>u&#45;&gt;err</title>
+<path fill="none" stroke="#526f80" d="M145.88,-258.11C142.97,-248.01 139.65,-236.52 136.66,-226.17"/>
+<polygon fill="#526f80" stroke="#526f80" points="139.08,-225.47 134.66,-219.25 134.24,-226.87 139.08,-225.47"/>
+<text xml:space="preserve" text-anchor="middle" x="154.75" y="-233.7" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- u&#45;&gt;v -->
+<g class="edge">
+<title>u&#45;&gt;v</title>
+<path fill="none" stroke="#526f80" d="M196.73,-264.73C226.33,-250.33 265.53,-231.26 295.26,-216.79"/>
+<polygon fill="#526f80" stroke="#526f80" points="296.26,-219.11 301.63,-213.7 294.05,-214.58 296.26,-219.11"/>
+<text xml:space="preserve" text-anchor="middle" x="269.92" y="-233.7" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- role -->
+<g class="node">
+<title>role</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M327.1,-142.24C327.1,-142.24 213.35,-117.36 213.35,-117.36 207.49,-116.08 207.49,-113.52 213.35,-112.24 213.35,-112.24 327.1,-87.36 327.1,-87.36 332.96,-86.08 344.69,-86.08 350.55,-87.36 350.55,-87.36 464.3,-112.24 464.3,-112.24 470.16,-113.52 470.16,-116.08 464.3,-117.36 464.3,-117.36 350.55,-142.24 350.55,-142.24 344.69,-143.52 332.96,-143.52 327.1,-142.24"/>
+<text xml:space="preserve" text-anchor="middle" x="338.83" y="-110.9" font-family="Arial" font-size="13.00" fill="#132f3b">Vai trò được phép?</text>
+</g>
+<!-- v&#45;&gt;role -->
+<g class="edge">
+<title>v&#45;&gt;role</title>
+<path fill="none" stroke="#526f80" d="M338.83,-176.33C338.83,-169.63 338.83,-161.66 338.83,-153.75"/>
+<polygon fill="#526f80" stroke="#526f80" points="341.35,-153.96 338.83,-146.76 336.31,-153.96 341.35,-153.96"/>
+</g>
+<!-- no -->
+<g class="node">
+<title>no</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M308.13,-45.6C308.13,-45.6 159.52,-45.6 159.52,-45.6 153.52,-45.6 147.52,-39.6 147.52,-33.6 147.52,-33.6 147.52,-12 147.52,-12 147.52,-6 153.52,0 159.52,0 159.52,0 308.13,0 308.13,0 314.13,0 320.13,-6 320.13,-12 320.13,-12 320.13,-33.6 320.13,-33.6 320.13,-39.6 314.13,-45.6 308.13,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="233.83" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">403 · kiểm tra thao tác</text>
+<text xml:space="preserve" text-anchor="middle" x="233.83" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">và quyền của thành viên</text>
+</g>
+<!-- role&#45;&gt;no -->
+<g class="edge">
+<title>role&#45;&gt;no</title>
+<path fill="none" stroke="#526f80" d="M311.51,-90.39C297.6,-78.46 280.6,-63.89 266.05,-51.42"/>
+<polygon fill="#526f80" stroke="#526f80" points="267.81,-49.61 260.71,-46.84 264.53,-53.44 267.81,-49.61"/>
+<text xml:space="preserve" text-anchor="middle" x="305.38" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Không</text>
+</g>
+<!-- ok -->
+<g class="node">
+<title>ok</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M537.55,-40.8C537.55,-40.8 352.1,-40.8 352.1,-40.8 346.1,-40.8 340.1,-34.8 340.1,-28.8 340.1,-28.8 340.1,-16.8 340.1,-16.8 340.1,-10.8 346.1,-4.8 352.1,-4.8 352.1,-4.8 537.55,-4.8 537.55,-4.8 543.55,-4.8 549.55,-10.8 549.55,-16.8 549.55,-16.8 549.55,-28.8 549.55,-28.8 549.55,-34.8 543.55,-40.8 537.55,-40.8"/>
+<text xml:space="preserve" text-anchor="middle" x="444.83" y="-18.9" font-family="Arial" font-size="13.00" fill="#132f3b">Xem dữ liệu hoặc lưu thay đổi</text>
+</g>
+<!-- role&#45;&gt;ok -->
+<g class="edge">
+<title>role&#45;&gt;ok</title>
+<path fill="none" stroke="#526f80" d="M366.4,-90.39C382.29,-76.9 402.17,-60.02 417.94,-46.63"/>
+<polygon fill="#526f80" stroke="#526f80" points="419.41,-48.68 423.27,-42.1 416.15,-44.84 419.41,-48.68"/>
+<text xml:space="preserve" text-anchor="middle" x="408.35" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Mở web → Phiên còn hiệu lực?.</li><li>Phiên còn hiệu lực? → Vào trang / mở chức năng (Có).</li><li>Phiên còn hiệu lực? → Nhập username và mật khẩu (Chưa).</li><li>Nhập username và mật khẩu → Xác thực thành công?.</li><li>Xác thực thành công? → Vào trang / mở chức năng (Có).</li><li>Xác thực thành công? → Kiểm tra tài khoản hoặc thông báo thời gian chờ (Chưa).</li><li>Vào trang / mở chức năng → Vai trò được phép?.</li><li>Vai trò được phép? → 403 · kiểm tra thao tác và quyền của thành viên (Không).</li><li>Vai trò được phép? → Xem dữ liệu hoặc lưu thay đổi (Có).</li></ul></details>
+<p>Phiên hợp lệ cho phép đọc các trang nghiệp vụ trong phạm vi tài khoản. Máy chủ kiểm tra thêm quyền ở từng lần ghi. Vì vậy có thể mở một trang và thấy nút lưu nhưng thao tác nhận 403. Khi admin đổi quyền hoặc vô hiệu hóa thành viên, phiên cũ mất hiệu lực. <a href="user-guide.html#dang-nhap">Xem ma trận quyền cho từng thao tác</a>.</p>
+</article><article id="luong-intraday"><h2>Từ nguồn số liệu đến Intraday</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="572pt" height="520pt"
+ viewBox="0.00 0.00 572.00 520.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 509)">
+<!-- x -->
+<g class="node">
+<title>x</title>
+<path fill="#eef3f6" stroke="#526f80" d="M196,-498.2C196,-498.2 12,-498.2 12,-498.2 6,-498.2 0,-492.2 0,-486.2 0,-486.2 0,-464.6 0,-464.6 0,-458.6 6,-452.6 12,-452.6 12,-452.6 196,-452.6 196,-452.6 202,-452.6 208,-458.6 208,-464.6 208,-464.6 208,-486.2 208,-486.2 208,-492.2 202,-498.2 196,-498.2"/>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-479.3" font-family="Arial" font-size="13.00" fill="#132f3b">Form Intraday (admin)</text>
+<text xml:space="preserve" text-anchor="middle" x="104" y="-463.7" font-family="Arial" font-size="13.00" fill="#132f3b">CSV • JSON • Google Sheets</text>
+</g>
+<!-- ing -->
+<g class="node">
+<title>ing</title>
+<path fill="#eef3f6" stroke="#526f80" d="M305.38,-425.6C305.38,-425.6 120.63,-425.6 120.63,-425.6 114.63,-425.6 108.63,-419.6 108.63,-413.6 108.63,-413.6 108.63,-392 108.63,-392 108.63,-386 114.63,-380 120.63,-380 120.63,-380 305.38,-380 305.38,-380 311.38,-380 317.38,-386 317.38,-392 317.38,-392 317.38,-413.6 317.38,-413.6 317.38,-419.6 311.38,-425.6 305.38,-425.6"/>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-406.7" font-family="Arial" font-size="13.00" fill="#132f3b">Nhận dữ liệu campaign</text>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-391.1" font-family="Arial" font-size="13.00" fill="#132f3b">chuẩn hóa ngày, giờ, quốc gia</text>
+</g>
+<!-- x&#45;&gt;ing -->
+<g class="edge">
+<title>x&#45;&gt;ing</title>
+<path fill="none" stroke="#526f80" d="M138.19,-452.26C148.84,-445.36 160.7,-437.67 171.79,-430.5"/>
+<polygon fill="#526f80" stroke="#526f80" points="172.99,-432.72 177.66,-426.69 170.25,-428.49 172.99,-432.72"/>
+</g>
+<!-- y -->
+<g class="node">
+<title>y</title>
+<path fill="#eef3f6" stroke="#526f80" d="M406.35,-498.2C406.35,-498.2 239.66,-498.2 239.66,-498.2 233.66,-498.2 227.66,-492.2 227.66,-486.2 227.66,-486.2 227.66,-464.6 227.66,-464.6 227.66,-458.6 233.66,-452.6 239.66,-452.6 239.66,-452.6 406.35,-452.6 406.35,-452.6 412.35,-452.6 418.35,-458.6 418.35,-464.6 418.35,-464.6 418.35,-486.2 418.35,-486.2 418.35,-492.2 412.35,-498.2 406.35,-498.2"/>
+<text xml:space="preserve" text-anchor="middle" x="323" y="-479.3" font-family="Arial" font-size="13.00" fill="#132f3b">Đồng bộ account</text>
+<text xml:space="preserve" text-anchor="middle" x="323" y="-463.7" font-family="Arial" font-size="13.00" fill="#132f3b">hoặc webhook đã cấu hình</text>
+</g>
+<!-- y&#45;&gt;ing -->
+<g class="edge">
+<title>y&#45;&gt;ing</title>
+<path fill="none" stroke="#526f80" d="M288.5,-452.26C277.75,-445.36 265.78,-437.67 254.6,-430.5"/>
+<polygon fill="#526f80" stroke="#526f80" points="256.08,-428.45 248.66,-426.68 253.35,-432.69 256.08,-428.45"/>
+</g>
+<!-- db -->
+<g class="node">
+<title>db</title>
+<path fill="#eef3f6" stroke="#526f80" d="M294.17,-353C294.17,-353 131.83,-353 131.83,-353 125.83,-353 119.83,-347 119.83,-341 119.83,-341 119.83,-329 119.83,-329 119.83,-323 125.83,-317 131.83,-317 131.83,-317 294.17,-317 294.17,-317 300.17,-317 306.17,-323 306.17,-329 306.17,-329 306.17,-341 306.17,-341 306.17,-347 300.17,-353 294.17,-353"/>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-331.1" font-family="Arial" font-size="13.00" fill="#132f3b">Ghi chỉ số theo khung giờ</text>
+</g>
+<!-- ing&#45;&gt;db -->
+<g class="edge">
+<title>ing&#45;&gt;db</title>
+<path fill="none" stroke="#526f80" d="M213,-379.52C213,-373.94 213,-367.91 213,-362.16"/>
+<polygon fill="#526f80" stroke="#526f80" points="215.52,-362.18 213,-354.98 210.48,-362.18 215.52,-362.18"/>
+</g>
+<!-- event -->
+<g class="node">
+<title>event</title>
+<path fill="#eef3f6" stroke="#526f80" d="M273.2,-290C273.2,-290 152.8,-290 152.8,-290 146.8,-290 140.8,-284 140.8,-278 140.8,-278 140.8,-256.4 140.8,-256.4 140.8,-250.4 146.8,-244.4 152.8,-244.4 152.8,-244.4 273.2,-244.4 273.2,-244.4 279.2,-244.4 285.2,-250.4 285.2,-256.4 285.2,-256.4 285.2,-278 285.2,-278 285.2,-284 279.2,-290 273.2,-290"/>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-271.1" font-family="Arial" font-size="13.00" fill="#132f3b">Đẩy sự kiện SSE</text>
+<text xml:space="preserve" text-anchor="middle" x="213" y="-255.5" font-family="Arial" font-size="13.00" fill="#132f3b">trang tải lại số mới</text>
+</g>
+<!-- db&#45;&gt;event -->
+<g class="edge">
+<title>db&#45;&gt;event</title>
+<path fill="none" stroke="#526f80" d="M213,-316.71C213,-311.16 213,-304.84 213,-298.64"/>
+<polygon fill="#526f80" stroke="#526f80" points="215.52,-299.05 213,-291.85 210.48,-299.05 215.52,-299.05"/>
+</g>
+<!-- tree -->
+<g class="node">
+<title>tree</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M404.54,-217.4C404.54,-217.4 215.46,-217.4 215.46,-217.4 209.46,-217.4 203.46,-211.4 203.46,-205.4 203.46,-205.4 203.46,-183.8 203.46,-183.8 203.46,-177.8 209.46,-171.8 215.46,-171.8 215.46,-171.8 404.54,-171.8 404.54,-171.8 410.54,-171.8 416.54,-177.8 416.54,-183.8 416.54,-183.8 416.54,-205.4 416.54,-205.4 416.54,-211.4 410.54,-217.4 404.54,-217.4"/>
+<text xml:space="preserve" text-anchor="middle" x="310" y="-198.5" font-family="Arial" font-size="13.00" fill="#132f3b">KPI • biểu đồ giờ</text>
+<text xml:space="preserve" text-anchor="middle" x="310" y="-182.9" font-family="Arial" font-size="13.00" fill="#132f3b">Product → Channel → Campaign</text>
+</g>
+<!-- event&#45;&gt;tree -->
+<g class="edge">
+<title>event&#45;&gt;tree</title>
+<path fill="none" stroke="#526f80" d="M243.43,-244.06C252.73,-237.29 263.06,-229.77 272.76,-222.71"/>
+<polygon fill="#526f80" stroke="#526f80" points="274.12,-224.83 278.46,-218.56 271.16,-220.76 274.12,-224.83"/>
+</g>
+<!-- scope -->
+<g class="node">
+<title>scope</title>
+<path fill="#eef3f6" stroke="#526f80" d="M497.2,-285.2C497.2,-285.2 316.81,-285.2 316.81,-285.2 310.81,-285.2 304.81,-279.2 304.81,-273.2 304.81,-273.2 304.81,-261.2 304.81,-261.2 304.81,-255.2 310.81,-249.2 316.81,-249.2 316.81,-249.2 497.2,-249.2 497.2,-249.2 503.2,-249.2 509.2,-255.2 509.2,-261.2 509.2,-261.2 509.2,-273.2 509.2,-273.2 509.2,-279.2 503.2,-285.2 497.2,-285.2"/>
+<text xml:space="preserve" text-anchor="middle" x="407" y="-263.3" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn ngày và bộ lọc Intraday</text>
+</g>
+<!-- scope&#45;&gt;tree -->
+<g class="edge">
+<title>scope&#45;&gt;tree</title>
+<path fill="none" stroke="#526f80" d="M383.02,-248.75C372.24,-240.9 359.25,-231.45 347.25,-222.71"/>
+<polygon fill="#526f80" stroke="#526f80" points="348.84,-220.75 341.54,-218.55 345.87,-224.83 348.84,-220.75"/>
+</g>
+<!-- tr -->
+<g class="node">
+<title>tr</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M298.45,-141.56C298.45,-141.56 214.68,-118.04 214.68,-118.04 208.91,-116.42 208.91,-113.18 214.68,-111.56 214.68,-111.56 298.45,-88.04 298.45,-88.04 304.22,-86.42 315.78,-86.42 321.56,-88.04 321.56,-88.04 405.32,-111.56 405.32,-111.56 411.1,-113.18 411.1,-116.42 405.32,-118.04 405.32,-118.04 321.56,-141.56 321.56,-141.56 315.78,-143.18 304.22,-143.18 298.45,-141.56"/>
+<text xml:space="preserve" text-anchor="middle" x="310" y="-110.9" font-family="Arial" font-size="13.00" fill="#132f3b">Lệch nguồn?</text>
+</g>
+<!-- tree&#45;&gt;tr -->
+<g class="edge">
+<title>tree&#45;&gt;tr</title>
+<path fill="none" stroke="#526f80" d="M310,-171.51C310,-165.89 310,-159.69 310,-153.53"/>
+<polygon fill="#526f80" stroke="#526f80" points="312.52,-153.92 310,-146.72 307.48,-153.92 312.52,-153.92"/>
+</g>
+<!-- log -->
+<g class="node">
+<title>log</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M281.08,-45.6C281.08,-45.6 94.92,-45.6 94.92,-45.6 88.92,-45.6 82.92,-39.6 82.92,-33.6 82.92,-33.6 82.92,-12 82.92,-12 82.92,-6 88.92,0 94.92,0 94.92,0 281.08,0 281.08,0 287.08,0 293.08,-6 293.08,-12 293.08,-12 293.08,-33.6 293.08,-33.6 293.08,-39.6 287.08,-45.6 281.08,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="188" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">So giờ cập nhật, ID, nguồn</text>
+<text xml:space="preserve" text-anchor="middle" x="188" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">trong Telemetry và dữ liệu gốc</text>
+</g>
+<!-- tr&#45;&gt;log -->
+<g class="edge">
+<title>tr&#45;&gt;log</title>
+<path fill="none" stroke="#526f80" d="M281.09,-92.47C264.29,-80.08 242.96,-64.34 224.96,-51.06"/>
+<polygon fill="#526f80" stroke="#526f80" points="226.49,-49.06 219.2,-46.81 223.5,-53.12 226.49,-49.06"/>
+<text xml:space="preserve" text-anchor="middle" x="259.69" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- out -->
+<g class="node">
+<title>out</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M538.83,-40.8C538.83,-40.8 325.18,-40.8 325.18,-40.8 319.18,-40.8 313.18,-34.8 313.18,-28.8 313.18,-28.8 313.18,-16.8 313.18,-16.8 313.18,-10.8 319.18,-4.8 325.18,-4.8 325.18,-4.8 538.83,-4.8 538.83,-4.8 544.83,-4.8 550.83,-10.8 550.83,-16.8 550.83,-16.8 550.83,-28.8 550.83,-28.8 550.83,-34.8 544.83,-40.8 538.83,-40.8"/>
+<text xml:space="preserve" text-anchor="middle" x="432" y="-18.9" font-family="Arial" font-size="13.00" fill="#132f3b">Xuất bảng trong phạm vi cần dùng</text>
+</g>
+<!-- tr&#45;&gt;out -->
+<g class="edge">
+<title>tr&#45;&gt;out</title>
+<path fill="none" stroke="#526f80" d="M338.91,-92.47C357.87,-78.49 382.6,-60.25 401.8,-46.08"/>
+<polygon fill="#526f80" stroke="#526f80" points="403.09,-48.26 407.39,-41.96 400.1,-44.2 403.09,-48.26"/>
+<text xml:space="preserve" text-anchor="middle" x="403.02" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Đã khớp</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Form Intraday (admin) CSV • JSON • Google Sheets → Nhận dữ liệu campaign chuẩn hóa ngày, giờ, quốc gia.</li><li>Đồng bộ account hoặc webhook đã cấu hình → Nhận dữ liệu campaign chuẩn hóa ngày, giờ, quốc gia.</li><li>Nhận dữ liệu campaign chuẩn hóa ngày, giờ, quốc gia → Ghi chỉ số theo khung giờ.</li><li>Ghi chỉ số theo khung giờ → Đẩy sự kiện SSE trang tải lại số mới.</li><li>Đẩy sự kiện SSE trang tải lại số mới → KPI • biểu đồ giờ Product → Channel → Campaign.</li><li>Chọn ngày và bộ lọc Intraday → KPI • biểu đồ giờ Product → Channel → Campaign.</li><li>KPI • biểu đồ giờ Product → Channel → Campaign → Lệch nguồn?.</li><li>Lệch nguồn? → So giờ cập nhật, ID, nguồn trong Telemetry và dữ liệu gốc (Có).</li><li>Lệch nguồn? → Xuất bảng trong phạm vi cần dùng (Đã khớp).</li></ul></details>
+<p>CSV và Google Sheets dùng cùng cấu trúc cột. Nguồn gửi qua JSON/webhook có thể cung cấp số tuyệt đối theo khung giờ hoặc phần tăng thêm. Đồng bộ tài khoản có thể cung cấp chi phí/lượt cài trước khi nguồn doanh thu về. Muốn truy một số liệu, so mã campaign, ngày, giờ, country và nguồn sự kiện, sau đó mới đối chiếu tổng app. <a href="user-guide.html#nhap-lieu">Cách nhập và kiểm tra đầu ra</a>.</p>
+</article><article id="chot-so"><h2>Chốt số và đọc lợi nhuận</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="709pt" height="411pt"
+ viewBox="0.00 0.00 709.00 411.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 400)">
+<!-- s -->
+<g class="node">
+<title>s</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M186.06,-387.24C186.06,-387.24 28.45,-361.16 28.45,-361.16 22.53,-360.18 22.53,-358.22 28.45,-357.24 28.45,-357.24 186.06,-331.16 186.06,-331.16 191.98,-330.18 203.82,-330.18 209.74,-331.16 209.74,-331.16 367.35,-357.24 367.35,-357.24 373.27,-358.22 373.27,-360.18 367.35,-361.16 367.35,-361.16 209.74,-387.24 209.74,-387.24 203.82,-388.22 191.98,-388.22 186.06,-387.24"/>
+<text xml:space="preserve" text-anchor="middle" x="197.9" y="-355.3" font-family="Arial" font-size="13.00" fill="#132f3b">Cần cập nhật phần nào?</text>
+</g>
+<!-- one -->
+<g class="node">
+<title>one</title>
+<path fill="#eef3f6" stroke="#526f80" d="M175.8,-290C175.8,-290 12,-290 12,-290 6,-290 0,-284 0,-278 0,-278 0,-256.4 0,-256.4 0,-250.4 6,-244.4 12,-244.4 12,-244.4 175.8,-244.4 175.8,-244.4 181.8,-244.4 187.8,-250.4 187.8,-256.4 187.8,-256.4 187.8,-278 187.8,-278 187.8,-284 181.8,-290 175.8,-290"/>
+<text xml:space="preserve" text-anchor="middle" x="93.9" y="-271.1" font-family="Arial" font-size="13.00" fill="#132f3b">Form một dòng</text>
+<text xml:space="preserve" text-anchor="middle" x="93.9" y="-255.5" font-family="Arial" font-size="13.00" fill="#132f3b">app / ngày / quốc gia / kênh</text>
+</g>
+<!-- s&#45;&gt;one -->
+<g class="edge">
+<title>s&#45;&gt;one</title>
+<path fill="none" stroke="#526f80" d="M169.48,-333.61C155.92,-321.87 139.65,-307.79 125.68,-295.7"/>
+<polygon fill="#526f80" stroke="#526f80" points="127.68,-294.1 120.59,-291.29 124.38,-297.91 127.68,-294.1"/>
+<text xml:space="preserve" text-anchor="middle" x="173.47" y="-306.3" font-family="Arial" font-size="11.00" fill="#284b59">Một dòng</text>
+</g>
+<!-- all -->
+<g class="node">
+<title>all</title>
+<path fill="#eef3f6" stroke="#526f80" d="M386.24,-290C386.24,-290 219.56,-290 219.56,-290 213.56,-290 207.56,-284 207.56,-278 207.56,-278 207.56,-256.4 207.56,-256.4 207.56,-250.4 213.56,-244.4 219.56,-244.4 219.56,-244.4 386.24,-244.4 386.24,-244.4 392.24,-244.4 398.24,-250.4 398.24,-256.4 398.24,-256.4 398.24,-278 398.24,-278 398.24,-284 392.24,-290 386.24,-290"/>
+<text xml:space="preserve" text-anchor="middle" x="302.9" y="-271.1" font-family="Arial" font-size="13.00" fill="#132f3b">JSON Cutoff đầy đủ</text>
+<text xml:space="preserve" text-anchor="middle" x="302.9" y="-255.5" font-family="Arial" font-size="13.00" fill="#132f3b">thay các dòng của app/ngày</text>
+</g>
+<!-- s&#45;&gt;all -->
+<g class="edge">
+<title>s&#45;&gt;all</title>
+<path fill="none" stroke="#526f80" d="M226.59,-333.61C240.28,-321.87 256.71,-307.79 270.82,-295.7"/>
+<polygon fill="#526f80" stroke="#526f80" points="272.14,-297.89 275.96,-291.29 268.86,-294.06 272.14,-297.89"/>
+<text xml:space="preserve" text-anchor="middle" x="281.81" y="-306.3" font-family="Arial" font-size="11.00" fill="#284b59">Cả ngày</text>
+</g>
+<!-- day -->
+<g class="node">
+<title>day</title>
+<path fill="#eef3f6" stroke="#526f80" d="M320.62,-217.4C320.62,-217.4 75.18,-217.4 75.18,-217.4 69.18,-217.4 63.18,-211.4 63.18,-205.4 63.18,-205.4 63.18,-183.8 63.18,-183.8 63.18,-177.8 69.18,-171.8 75.18,-171.8 75.18,-171.8 320.62,-171.8 320.62,-171.8 326.62,-171.8 332.62,-177.8 332.62,-183.8 332.62,-183.8 332.62,-205.4 332.62,-205.4 332.62,-211.4 326.62,-217.4 320.62,-217.4"/>
+<text xml:space="preserve" text-anchor="middle" x="197.9" y="-198.5" font-family="Arial" font-size="13.00" fill="#132f3b">Ngày đã chốt</text>
+<text xml:space="preserve" text-anchor="middle" x="197.9" y="-182.9" font-family="Arial" font-size="13.00" fill="#132f3b">Spend, Revenue, phí và phạm vi Organic</text>
+</g>
+<!-- one&#45;&gt;day -->
+<g class="edge">
+<title>one&#45;&gt;day</title>
+<path fill="none" stroke="#526f80" d="M126.52,-244.06C136.59,-237.22 147.79,-229.62 158.27,-222.5"/>
+<polygon fill="#526f80" stroke="#526f80" points="159.6,-224.65 164.14,-218.52 156.77,-220.48 159.6,-224.65"/>
+</g>
+<!-- all&#45;&gt;day -->
+<g class="edge">
+<title>all&#45;&gt;day</title>
+<path fill="none" stroke="#526f80" d="M269.96,-244.06C259.8,-237.22 248.49,-229.62 237.91,-222.5"/>
+<polygon fill="#526f80" stroke="#526f80" points="239.35,-220.44 231.97,-218.51 236.54,-224.62 239.35,-220.44"/>
+</g>
+<!-- cut -->
+<g class="node">
+<title>cut</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M274.93,-137.6C274.93,-137.6 98.87,-137.6 98.87,-137.6 92.87,-137.6 86.87,-131.6 86.87,-125.6 86.87,-125.6 86.87,-104 86.87,-104 86.87,-98 92.87,-92 98.87,-92 98.87,-92 274.93,-92 274.93,-92 280.93,-92 286.93,-98 286.93,-104 286.93,-104 286.93,-125.6 286.93,-125.6 286.93,-131.6 280.93,-137.6 274.93,-137.6"/>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-118.7" font-family="Arial" font-size="13.00" fill="#132f3b">Cutoff / Channel</text>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-103.1" font-family="Arial" font-size="13.00" fill="#132f3b">đối chiếu kỳ, quốc gia, kênh</text>
+</g>
+<!-- day&#45;&gt;cut -->
+<g class="edge">
+<title>day&#45;&gt;cut</title>
+<path fill="none" stroke="#526f80" d="M194.78,-171.51C193.67,-163.71 192.41,-154.79 191.23,-146.41"/>
+<polygon fill="#526f80" stroke="#526f80" points="193.75,-146.22 190.24,-139.44 188.75,-146.92 193.75,-146.22"/>
+</g>
+<!-- check -->
+<g class="node">
+<title>check</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M455.1,-142.59C455.1,-142.59 318.38,-117.01 318.38,-117.01 312.48,-115.9 312.48,-113.7 318.38,-112.59 318.38,-112.59 455.1,-87.01 455.1,-87.01 461,-85.9 472.8,-85.9 478.69,-87.01 478.69,-87.01 615.42,-112.59 615.42,-112.59 621.32,-113.7 621.32,-115.9 615.42,-117.01 615.42,-117.01 478.69,-142.59 478.69,-142.59 472.8,-143.7 461,-143.7 455.1,-142.59"/>
+<text xml:space="preserve" text-anchor="middle" x="466.9" y="-110.9" font-family="Arial" font-size="13.00" fill="#132f3b">Có Organic và chi phí?</text>
+</g>
+<!-- day&#45;&gt;check -->
+<g class="edge">
+<title>day&#45;&gt;check</title>
+<path fill="none" stroke="#526f80" d="M274.98,-171.31C313.38,-160.2 359.45,-146.88 396.84,-136.06"/>
+<polygon fill="#526f80" stroke="#526f80" points="397.49,-138.5 403.71,-134.08 396.09,-133.66 397.49,-138.5"/>
+</g>
+<!-- cost -->
+<g class="node">
+<title>cost</title>
+<path fill="#eef3f6" stroke="#526f80" d="M559.64,-212.6C559.64,-212.6 374.16,-212.6 374.16,-212.6 368.16,-212.6 362.16,-206.6 362.16,-200.6 362.16,-200.6 362.16,-188.6 362.16,-188.6 362.16,-182.6 368.16,-176.6 374.16,-176.6 374.16,-176.6 559.64,-176.6 559.64,-176.6 565.64,-176.6 571.64,-182.6 571.64,-188.6 571.64,-188.6 571.64,-200.6 571.64,-200.6 571.64,-206.6 565.64,-212.6 559.64,-212.6"/>
+<text xml:space="preserve" text-anchor="middle" x="466.9" y="-190.7" font-family="Arial" font-size="13.00" fill="#132f3b">Chi phí hạ tầng theo app/ngày</text>
+</g>
+<!-- cost&#45;&gt;check -->
+<g class="edge">
+<title>cost&#45;&gt;check</title>
+<path fill="none" stroke="#526f80" d="M466.9,-176.33C466.9,-169.63 466.9,-161.66 466.9,-153.75"/>
+<polygon fill="#526f80" stroke="#526f80" points="469.42,-153.96 466.9,-146.76 464.38,-153.96 469.42,-153.96"/>
+</g>
+<!-- profit -->
+<g class="node">
+<title>profit</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M428.51,-45.6C428.51,-45.6 289.29,-45.6 289.29,-45.6 283.29,-45.6 277.29,-39.6 277.29,-33.6 277.29,-33.6 277.29,-12 277.29,-12 277.29,-6 283.29,0 289.29,0 289.29,0 428.51,0 428.51,0 434.51,0 440.51,-6 440.51,-12 440.51,-12 440.51,-33.6 440.51,-33.6 440.51,-39.6 434.51,-45.6 428.51,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="358.9" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Business Report</text>
+<text xml:space="preserve" text-anchor="middle" x="358.9" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">lợi nhuận sau hạ tầng</text>
+</g>
+<!-- check&#45;&gt;profit -->
+<g class="edge">
+<title>check&#45;&gt;profit</title>
+<path fill="none" stroke="#526f80" d="M438.24,-89.92C424.04,-78.09 406.82,-63.74 392.06,-51.43"/>
+<polygon fill="#526f80" stroke="#526f80" points="393.77,-49.58 386.63,-46.91 390.55,-53.45 393.77,-49.58"/>
+<text xml:space="preserve" text-anchor="middle" x="423.78" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Đủ</text>
+</g>
+<!-- missing -->
+<g class="node">
+<title>missing</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M675.66,-45.6C675.66,-45.6 472.14,-45.6 472.14,-45.6 466.14,-45.6 460.14,-39.6 460.14,-33.6 460.14,-33.6 460.14,-12 460.14,-12 460.14,-6 466.14,0 472.14,0 472.14,0 675.66,0 675.66,0 681.66,0 687.66,-6 687.66,-12 687.66,-12 687.66,-33.6 687.66,-33.6 687.66,-39.6 681.66,-45.6 675.66,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="573.9" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Kiểm tra nguồn của ngày thiếu</text>
+<text xml:space="preserve" text-anchor="middle" x="573.9" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">chỉ tiêu còn thiếu hiển thị trống</text>
+</g>
+<!-- check&#45;&gt;missing -->
+<g class="edge">
+<title>check&#45;&gt;missing</title>
+<path fill="none" stroke="#526f80" d="M495.57,-89.68C509.64,-77.85 526.64,-63.55 541.21,-51.29"/>
+<polygon fill="#526f80" stroke="#526f80" points="542.67,-53.36 546.56,-46.8 539.42,-49.51 542.67,-53.36"/>
+<text xml:space="preserve" text-anchor="middle" x="545.27" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Thiếu</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Cần cập nhật phần nào? → Form một dòng app / ngày / quốc gia / kênh (Một dòng).</li><li>Cần cập nhật phần nào? → JSON Cutoff đầy đủ thay các dòng của app/ngày (Cả ngày).</li><li>Form một dòng app / ngày / quốc gia / kênh → Ngày đã chốt Spend, Revenue, phí và phạm vi Organic.</li><li>JSON Cutoff đầy đủ thay các dòng của app/ngày → Ngày đã chốt Spend, Revenue, phí và phạm vi Organic.</li><li>Ngày đã chốt Spend, Revenue, phí và phạm vi Organic → Cutoff / Channel đối chiếu kỳ, quốc gia, kênh.</li><li>Ngày đã chốt Spend, Revenue, phí và phạm vi Organic → Có Organic và chi phí?.</li><li>Chi phí hạ tầng theo app/ngày → Có Organic và chi phí?.</li><li>Có Organic và chi phí? → Business Report lợi nhuận sau hạ tầng (Đủ).</li><li>Có Organic và chi phí? → Kiểm tra nguồn của ngày thiếu chỉ tiêu còn thiếu hiển thị trống (Thiếu).</li></ul></details>
+<p>Form thủ công cập nhật một khóa app/ngày/quốc gia/kênh. Import JSON Cutoff thay bộ dòng của cả app/ngày. Phí trong tệp dùng tỷ lệ từ 0 đến 1, trên form dùng phần trăm. Muốn tính lợi nhuận sau hạ tầng cần ngày chốt đã bao gồm Organic và bản ghi chi phí Cloud &amp; GPU. Monetization có nguồn Ads/IAP riêng; chọn đúng bộ số để giải thích chênh lệch. <a href="user-guide.html#thuc-hanh">Xem ví dụ tính ra 46.000 ₫</a>.</p>
+</article><article id="so-version"><h2>Từ ngày cài đến so sánh phiên bản</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="698pt" height="483pt"
+ viewBox="0.00 0.00 698.00 483.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 472.6)">
+<!-- raw -->
+<g class="node">
+<title>raw</title>
+<path fill="#eef3f6" stroke="#526f80" d="M254.83,-461.8C254.83,-461.8 26.78,-461.8 26.78,-461.8 20.78,-461.8 14.78,-455.8 14.78,-449.8 14.78,-449.8 14.78,-428.2 14.78,-428.2 14.78,-422.2 20.78,-416.2 26.78,-416.2 26.78,-416.2 254.83,-416.2 254.83,-416.2 260.83,-416.2 266.83,-422.2 266.83,-428.2 266.83,-428.2 266.83,-449.8 266.83,-449.8 266.83,-455.8 260.83,-461.8 254.83,-461.8"/>
+<text xml:space="preserve" text-anchor="middle" x="140.81" y="-442.9" font-family="Arial" font-size="13.00" fill="#132f3b">Cohort attribution</text>
+<text xml:space="preserve" text-anchor="middle" x="140.81" y="-427.3" font-family="Arial" font-size="13.00" fill="#132f3b">ngày cài, version, tuổi, user, số lũy kế</text>
+</g>
+<!-- filters -->
+<g class="node">
+<title>filters</title>
+<path fill="#eef3f6" stroke="#526f80" d="M209.33,-389.2C209.33,-389.2 72.29,-389.2 72.29,-389.2 66.29,-389.2 60.29,-383.2 60.29,-377.2 60.29,-377.2 60.29,-355.6 60.29,-355.6 60.29,-349.6 66.29,-343.6 72.29,-343.6 72.29,-343.6 209.33,-343.6 209.33,-343.6 215.33,-343.6 221.33,-349.6 221.33,-355.6 221.33,-355.6 221.33,-377.2 221.33,-377.2 221.33,-383.2 215.33,-389.2 209.33,-389.2"/>
+<text xml:space="preserve" text-anchor="middle" x="140.81" y="-370.3" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn app, kỳ ngày cài</text>
+<text xml:space="preserve" text-anchor="middle" x="140.81" y="-354.7" font-family="Arial" font-size="13.00" fill="#132f3b">và ngày quan sát</text>
+</g>
+<!-- raw&#45;&gt;filters -->
+<g class="edge">
+<title>raw&#45;&gt;filters</title>
+<path fill="none" stroke="#526f80" d="M140.81,-416.05C140.81,-410.39 140.81,-404.2 140.81,-398.18"/>
+<polygon fill="#526f80" stroke="#526f80" points="143.33,-398.29 140.81,-391.09 138.29,-398.29 143.33,-398.29"/>
+</g>
+<!-- daily -->
+<g class="node">
+<title>daily</title>
+<path fill="#eef3f6" stroke="#526f80" d="M538.63,-461.8C538.63,-461.8 298.98,-461.8 298.98,-461.8 292.98,-461.8 286.98,-455.8 286.98,-449.8 286.98,-449.8 286.98,-428.2 286.98,-428.2 286.98,-422.2 292.98,-416.2 298.98,-416.2 298.98,-416.2 538.63,-416.2 538.63,-416.2 544.63,-416.2 550.63,-422.2 550.63,-428.2 550.63,-428.2 550.63,-449.8 550.63,-449.8 550.63,-455.8 544.63,-461.8 538.63,-461.8"/>
+<text xml:space="preserve" text-anchor="middle" x="418.81" y="-442.9" font-family="Arial" font-size="13.00" fill="#132f3b">Analytics ngày</text>
+<text xml:space="preserve" text-anchor="middle" x="418.81" y="-427.3" font-family="Arial" font-size="13.00" fill="#132f3b">version, active users, doanh thu, sự kiện</text>
+</g>
+<!-- prod -->
+<g class="node">
+<title>prod</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M485.52,-389.2C485.52,-389.2 352.09,-389.2 352.09,-389.2 346.09,-389.2 340.09,-383.2 340.09,-377.2 340.09,-377.2 340.09,-355.6 340.09,-355.6 340.09,-349.6 346.09,-343.6 352.09,-343.6 352.09,-343.6 485.52,-343.6 485.52,-343.6 491.52,-343.6 497.52,-349.6 497.52,-355.6 497.52,-355.6 497.52,-377.2 497.52,-377.2 497.52,-383.2 491.52,-389.2 485.52,-389.2"/>
+<text xml:space="preserve" text-anchor="middle" x="418.81" y="-370.3" font-family="Arial" font-size="13.00" fill="#132f3b">Metrics Overview</text>
+<text xml:space="preserve" text-anchor="middle" x="418.81" y="-354.7" font-family="Arial" font-size="13.00" fill="#132f3b">và Analytics cùng ngày</text>
+</g>
+<!-- daily&#45;&gt;prod -->
+<g class="edge">
+<title>daily&#45;&gt;prod</title>
+<path fill="none" stroke="#526f80" d="M418.81,-416.05C418.81,-410.39 418.81,-404.2 418.81,-398.18"/>
+<polygon fill="#526f80" stroke="#526f80" points="421.33,-398.29 418.81,-391.09 416.29,-398.29 421.33,-398.29"/>
+</g>
+<!-- q -->
+<g class="node">
+<title>q</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M129.07,-314.1C129.07,-314.1 11.74,-289.1 11.74,-289.1 5.87,-287.85 5.87,-285.35 11.74,-284.1 11.74,-284.1 129.07,-259.1 129.07,-259.1 134.94,-257.85 146.68,-257.85 152.54,-259.1 152.54,-259.1 269.88,-284.1 269.88,-284.1 275.75,-285.35 275.75,-287.85 269.88,-289.1 269.88,-289.1 152.54,-314.1 152.54,-314.1 146.68,-315.35 134.94,-315.35 129.07,-314.1"/>
+<text xml:space="preserve" text-anchor="middle" x="140.81" y="-282.7" font-family="Arial" font-size="13.00" fill="#132f3b">Cohort đủ tuổi Dn?</text>
+</g>
+<!-- filters&#45;&gt;q -->
+<g class="edge">
+<title>filters&#45;&gt;q</title>
+<path fill="none" stroke="#526f80" d="M140.81,-343.31C140.81,-337.69 140.81,-331.49 140.81,-325.33"/>
+<polygon fill="#526f80" stroke="#526f80" points="143.33,-325.72 140.81,-318.52 138.29,-325.72 143.33,-325.72"/>
+</g>
+<!-- early -->
+<g class="node">
+<title>early</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M158.32,-205.4C158.32,-205.4 73.3,-205.4 73.3,-205.4 67.3,-205.4 61.3,-199.4 61.3,-193.4 61.3,-193.4 61.3,-181.4 61.3,-181.4 61.3,-175.4 67.3,-169.4 73.3,-169.4 73.3,-169.4 158.32,-169.4 158.32,-169.4 164.32,-169.4 170.32,-175.4 170.32,-181.4 170.32,-181.4 170.32,-193.4 170.32,-193.4 170.32,-199.4 164.32,-205.4 158.32,-205.4"/>
+<text xml:space="preserve" text-anchor="middle" x="115.81" y="-183.5" font-family="Arial" font-size="13.00" fill="#132f3b">Chưa đủ ngày</text>
+</g>
+<!-- q&#45;&gt;early -->
+<g class="edge">
+<title>q&#45;&gt;early</title>
+<path fill="none" stroke="#526f80" d="M133.64,-257.75C130.12,-244.03 125.89,-227.61 122.44,-214.18"/>
+<polygon fill="#526f80" stroke="#526f80" points="124.91,-213.67 120.67,-207.32 120.03,-214.92 124.91,-213.67"/>
+<text xml:space="preserve" text-anchor="middle" x="142.95" y="-233.7" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- value -->
+<g class="node">
+<title>value</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M316.08,-214.84C316.08,-214.84 202.33,-189.96 202.33,-189.96 196.47,-188.68 196.47,-186.12 202.33,-184.84 202.33,-184.84 316.08,-159.96 316.08,-159.96 321.95,-158.68 333.67,-158.68 339.53,-159.96 339.53,-159.96 453.29,-184.84 453.29,-184.84 459.15,-186.12 459.15,-188.68 453.29,-189.96 453.29,-189.96 339.53,-214.84 339.53,-214.84 333.67,-216.12 321.95,-216.12 316.08,-214.84"/>
+<text xml:space="preserve" text-anchor="middle" x="327.81" y="-183.5" font-family="Arial" font-size="13.00" fill="#132f3b">Đã có quan sát Dn?</text>
+</g>
+<!-- q&#45;&gt;value -->
+<g class="edge">
+<title>q&#45;&gt;value</title>
+<path fill="none" stroke="#526f80" d="M180.92,-264.75C210.11,-249.58 249.73,-228.98 280.47,-213.01"/>
+<polygon fill="#526f80" stroke="#526f80" points="281.51,-215.31 286.74,-209.75 279.18,-210.83 281.51,-215.31"/>
+<text xml:space="preserve" text-anchor="middle" x="253.14" y="-233.7" font-family="Arial" font-size="11.00" fill="#284b59">Đủ</text>
+</g>
+<!-- miss -->
+<g class="node">
+<title>miss</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M214.67,-113.4C214.67,-113.4 128.94,-113.4 128.94,-113.4 122.94,-113.4 116.94,-107.4 116.94,-101.4 116.94,-101.4 116.94,-89.4 116.94,-89.4 116.94,-83.4 122.94,-77.4 128.94,-77.4 128.94,-77.4 214.67,-77.4 214.67,-77.4 220.67,-77.4 226.67,-83.4 226.67,-89.4 226.67,-89.4 226.67,-101.4 226.67,-101.4 226.67,-107.4 220.67,-113.4 214.67,-113.4"/>
+<text xml:space="preserve" text-anchor="middle" x="171.81" y="-91.5" font-family="Arial" font-size="13.00" fill="#132f3b">Thiếu dữ liệu</text>
+</g>
+<!-- value&#45;&gt;miss -->
+<g class="edge">
+<title>value&#45;&gt;miss</title>
+<path fill="none" stroke="#526f80" d="M290.84,-165.07C266.26,-150.89 234.08,-132.33 209.38,-118.08"/>
+<polygon fill="#526f80" stroke="#526f80" points="210.78,-115.98 203.28,-114.56 208.26,-120.34 210.78,-115.98"/>
+<text xml:space="preserve" text-anchor="middle" x="267.63" y="-134.5" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- co -->
+<g class="node">
+<title>co</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M397.41,-118.2C397.41,-118.2 258.21,-118.2 258.21,-118.2 252.21,-118.2 246.21,-112.2 246.21,-106.2 246.21,-106.2 246.21,-84.6 246.21,-84.6 246.21,-78.6 252.21,-72.6 258.21,-72.6 258.21,-72.6 397.41,-72.6 397.41,-72.6 403.41,-72.6 409.41,-78.6 409.41,-84.6 409.41,-84.6 409.41,-106.2 409.41,-106.2 409.41,-112.2 403.41,-118.2 397.41,-118.2"/>
+<text xml:space="preserve" text-anchor="middle" x="327.81" y="-99.3" font-family="Arial" font-size="13.00" fill="#132f3b">Cohort / Channel</text>
+<text xml:space="preserve" text-anchor="middle" x="327.81" y="-83.7" font-family="Arial" font-size="13.00" fill="#132f3b">đọc chỉ số theo nhóm</text>
+</g>
+<!-- value&#45;&gt;co -->
+<g class="edge">
+<title>value&#45;&gt;co</title>
+<path fill="none" stroke="#526f80" d="M327.81,-156.93C327.81,-147.35 327.81,-136.71 327.81,-127.05"/>
+<polygon fill="#526f80" stroke="#526f80" points="330.33,-127.22 327.81,-120.02 325.29,-127.22 330.33,-127.22"/>
+<text xml:space="preserve" text-anchor="middle" x="334.84" y="-134.5" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- compare -->
+<g class="node">
+<title>compare</title>
+<path fill="#eef3f6" stroke="#526f80" d="M653.89,-118.2C653.89,-118.2 441.72,-118.2 441.72,-118.2 435.72,-118.2 429.72,-112.2 429.72,-106.2 429.72,-106.2 429.72,-84.6 429.72,-84.6 429.72,-78.6 435.72,-72.6 441.72,-72.6 441.72,-72.6 653.89,-72.6 653.89,-72.6 659.89,-72.6 665.89,-78.6 665.89,-84.6 665.89,-84.6 665.89,-106.2 665.89,-106.2 665.89,-112.2 659.89,-118.2 653.89,-118.2"/>
+<text xml:space="preserve" text-anchor="middle" x="547.81" y="-99.3" font-family="Arial" font-size="13.00" fill="#132f3b">Compare App Version</text>
+<text xml:space="preserve" text-anchor="middle" x="547.81" y="-83.7" font-family="Arial" font-size="13.00" fill="#132f3b">giao các ngày cài của A và B tại Dn</text>
+</g>
+<!-- value&#45;&gt;compare -->
+<g class="edge">
+<title>value&#45;&gt;compare</title>
+<path fill="none" stroke="#526f80" d="M374.73,-167.2C407.11,-153.96 450.51,-136.2 485.74,-121.79"/>
+<polygon fill="#526f80" stroke="#526f80" points="486.48,-124.21 492.19,-119.15 484.57,-119.55 486.48,-124.21"/>
+<text xml:space="preserve" text-anchor="middle" x="501.53" y="-134.5" font-family="Arial" font-size="11.00" fill="#284b59">Có cả hai version</text>
+</g>
+<!-- res -->
+<g class="node">
+<title>res</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M664.75,-45.6C664.75,-45.6 430.87,-45.6 430.87,-45.6 424.87,-45.6 418.87,-39.6 418.87,-33.6 418.87,-33.6 418.87,-12 418.87,-12 418.87,-6 424.87,0 430.87,0 430.87,0 664.75,0 664.75,0 670.75,0 676.75,-6 676.75,-12 676.75,-12 676.75,-33.6 676.75,-33.6 676.75,-39.6 670.75,-45.6 664.75,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="547.81" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">So cỡ mẫu, LTV, ROAS, retention</text>
+<text xml:space="preserve" text-anchor="middle" x="547.81" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">hoặc đổi kỳ nếu không có ngày chung</text>
+</g>
+<!-- compare&#45;&gt;res -->
+<g class="edge">
+<title>compare&#45;&gt;res</title>
+<path fill="none" stroke="#526f80" d="M547.81,-72.45C547.81,-66.79 547.81,-60.6 547.81,-54.58"/>
+<polygon fill="#526f80" stroke="#526f80" points="550.33,-54.69 547.81,-47.49 545.29,-54.69 550.33,-54.69"/>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Cohort attribution ngày cài, version, tuổi, user, số lũy kế → Chọn app, kỳ ngày cài và ngày quan sát.</li><li>Chọn app, kỳ ngày cài và ngày quan sát → Cohort đủ tuổi Dn?.</li><li>Cohort đủ tuổi Dn? → Chưa đủ ngày (Chưa).</li><li>Cohort đủ tuổi Dn? → Đã có quan sát Dn? (Đủ).</li><li>Đã có quan sát Dn? → Thiếu dữ liệu (Chưa).</li><li>Đã có quan sát Dn? → Cohort / Channel đọc chỉ số theo nhóm (Có).</li><li>Đã có quan sát Dn? → Compare App Version giao các ngày cài của A và B tại Dn (Có cả hai version).</li><li>Analytics ngày version, active users, doanh thu, sự kiện → Metrics Overview và Analytics cùng ngày.</li><li>Compare App Version giao các ngày cài của A và B tại Dn → So cỡ mẫu, LTV, ROAS, retention hoặc đổi kỳ nếu không có ngày chung.</li></ul></details>
+<p>Ví dụ cohort cài ngày 18/11, quan sát đến 25/11 mới đủ tuổi D7. Khi A và B bắt đầu ở những ngày khác nhau, số ngày cài chung có thể nhỏ hơn số ngày trong kỳ. Đọc cỡ mẫu và số ngày chung trước khi kết luận phiên bản nào có LTV hay retention cao hơn. <a href="user-guide.html#bao-cao">Các bước đọc báo cáo</a>.</p>
+</article><article id="tao-goi"><h2>Từ template đến package sẵn sàng</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="461pt" height="546pt"
+ viewBox="0.00 0.00 461.00 546.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 535.6)">
+<!-- app -->
+<g class="node">
+<title>app</title>
+<path fill="#eef3f6" stroke="#526f80" d="M279.96,-524.8C279.96,-524.8 158.08,-524.8 158.08,-524.8 152.08,-524.8 146.08,-518.8 146.08,-512.8 146.08,-512.8 146.08,-491.2 146.08,-491.2 146.08,-485.2 152.08,-479.2 158.08,-479.2 158.08,-479.2 279.96,-479.2 279.96,-479.2 285.96,-479.2 291.96,-485.2 291.96,-491.2 291.96,-491.2 291.96,-512.8 291.96,-512.8 291.96,-518.8 285.96,-524.8 279.96,-524.8"/>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-505.9" font-family="Arial" font-size="13.00" fill="#132f3b">Application Template</text>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-490.3" font-family="Arial" font-size="13.00" fill="#132f3b">app + kênh</text>
+</g>
+<!-- ch -->
+<g class="node">
+<title>ch</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M207.44,-449.07C207.44,-449.07 119.41,-425.33 119.41,-425.33 113.62,-423.76 113.62,-420.64 119.41,-419.07 119.41,-419.07 207.44,-395.33 207.44,-395.33 213.23,-393.76 224.81,-393.76 230.61,-395.33 230.61,-395.33 318.63,-419.07 318.63,-419.07 324.42,-420.64 324.42,-423.76 318.63,-425.33 318.63,-425.33 230.61,-449.07 230.61,-449.07 224.81,-450.64 213.23,-450.64 207.44,-449.07"/>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-418.3" font-family="Arial" font-size="13.00" fill="#132f3b">Kênh của gói?</text>
+</g>
+<!-- app&#45;&gt;ch -->
+<g class="edge">
+<title>app&#45;&gt;ch</title>
+<path fill="none" stroke="#526f80" d="M219.02,-478.91C219.02,-473.29 219.02,-467.09 219.02,-460.93"/>
+<polygon fill="#526f80" stroke="#526f80" points="221.54,-461.32 219.02,-454.12 216.5,-461.32 221.54,-461.32"/>
+</g>
+<!-- fb -->
+<g class="node">
+<title>fb</title>
+<path fill="#eef3f6" stroke="#526f80" d="M208.08,-353C208.08,-353 65.96,-353 65.96,-353 59.96,-353 53.96,-347 53.96,-341 53.96,-341 53.96,-319.4 53.96,-319.4 53.96,-313.4 59.96,-307.4 65.96,-307.4 65.96,-307.4 208.08,-307.4 208.08,-307.4 214.08,-307.4 220.08,-313.4 220.08,-319.4 220.08,-319.4 220.08,-341 220.08,-341 220.08,-347 214.08,-353 208.08,-353"/>
+<text xml:space="preserve" text-anchor="middle" x="137.02" y="-334.1" font-family="Arial" font-size="13.00" fill="#132f3b">Facebook</text>
+<text xml:space="preserve" text-anchor="middle" x="137.02" y="-318.5" font-family="Arial" font-size="13.00" fill="#132f3b">Campaign + Ads + Page</text>
+</g>
+<!-- ch&#45;&gt;fb -->
+<g class="edge">
+<title>ch&#45;&gt;fb</title>
+<path fill="none" stroke="#526f80" d="M197.48,-397.55C186.89,-385.93 174.05,-371.84 162.93,-359.64"/>
+<polygon fill="#526f80" stroke="#526f80" points="165.03,-358.19 158.31,-354.57 161.3,-361.59 165.03,-358.19"/>
+<text xml:space="preserve" text-anchor="middle" x="204.63" y="-369.3" font-family="Arial" font-size="11.00" fill="#284b59">Facebook</text>
+</g>
+<!-- gg -->
+<g class="node">
+<title>gg</title>
+<path fill="#eef3f6" stroke="#526f80" d="M351.76,-353C351.76,-353 252.28,-353 252.28,-353 246.28,-353 240.28,-347 240.28,-341 240.28,-341 240.28,-319.4 240.28,-319.4 240.28,-313.4 246.28,-307.4 252.28,-307.4 252.28,-307.4 351.76,-307.4 351.76,-307.4 357.76,-307.4 363.76,-313.4 363.76,-319.4 363.76,-319.4 363.76,-341 363.76,-341 363.76,-347 357.76,-353 351.76,-353"/>
+<text xml:space="preserve" text-anchor="middle" x="302.02" y="-334.1" font-family="Arial" font-size="13.00" fill="#132f3b">Google Ads UAC</text>
+<text xml:space="preserve" text-anchor="middle" x="302.02" y="-318.5" font-family="Arial" font-size="13.00" fill="#132f3b">Campaign + Ads</text>
+</g>
+<!-- ch&#45;&gt;gg -->
+<g class="edge">
+<title>ch&#45;&gt;gg</title>
+<path fill="none" stroke="#526f80" d="M240.4,-398.02C251.19,-386.31 264.39,-372 275.8,-359.64"/>
+<polygon fill="#526f80" stroke="#526f80" points="277.52,-361.48 280.55,-354.48 273.82,-358.06 277.52,-361.48"/>
+<text xml:space="preserve" text-anchor="middle" x="296.7" y="-369.3" font-family="Arial" font-size="11.00" fill="#284b59">Google Ads</text>
+</g>
+<!-- t -->
+<g class="node">
+<title>t</title>
+<path fill="#eef3f6" stroke="#526f80" d="M282.12,-280.4C282.12,-280.4 155.92,-280.4 155.92,-280.4 149.92,-280.4 143.92,-274.4 143.92,-268.4 143.92,-268.4 143.92,-256.4 143.92,-256.4 143.92,-250.4 149.92,-244.4 155.92,-244.4 155.92,-244.4 282.12,-244.4 282.12,-244.4 288.12,-244.4 294.12,-250.4 294.12,-256.4 294.12,-256.4 294.12,-268.4 294.12,-268.4 294.12,-274.4 288.12,-280.4 282.12,-280.4"/>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-258.5" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn tactic nếu cần</text>
+</g>
+<!-- fb&#45;&gt;t -->
+<g class="edge">
+<title>fb&#45;&gt;t</title>
+<path fill="none" stroke="#526f80" d="M164.78,-306.92C173.06,-300.28 182.14,-292.99 190.47,-286.31"/>
+<polygon fill="#526f80" stroke="#526f80" points="192.03,-288.29 196.07,-281.82 188.87,-284.36 192.03,-288.29"/>
+</g>
+<!-- gg&#45;&gt;t -->
+<g class="edge">
+<title>gg&#45;&gt;t</title>
+<path fill="none" stroke="#526f80" d="M273.92,-306.92C265.46,-300.22 256.17,-292.85 247.67,-286.11"/>
+<polygon fill="#526f80" stroke="#526f80" points="249.45,-284.31 242.24,-281.81 246.32,-288.26 249.45,-284.31"/>
+</g>
+<!-- ac -->
+<g class="node">
+<title>ac</title>
+<path fill="#eef3f6" stroke="#526f80" d="M292.97,-217.4C292.97,-217.4 145.07,-217.4 145.07,-217.4 139.07,-217.4 133.07,-211.4 133.07,-205.4 133.07,-205.4 133.07,-183.8 133.07,-183.8 133.07,-177.8 139.07,-171.8 145.07,-171.8 145.07,-171.8 292.97,-171.8 292.97,-171.8 298.97,-171.8 304.97,-177.8 304.97,-183.8 304.97,-183.8 304.97,-205.4 304.97,-205.4 304.97,-211.4 298.97,-217.4 292.97,-217.4"/>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-198.5" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn account cùng kênh</text>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-182.9" font-family="Arial" font-size="13.00" fill="#132f3b">và naming template</text>
+</g>
+<!-- t&#45;&gt;ac -->
+<g class="edge">
+<title>t&#45;&gt;ac</title>
+<path fill="none" stroke="#526f80" d="M219.02,-244.11C219.02,-238.56 219.02,-232.24 219.02,-226.04"/>
+<polygon fill="#526f80" stroke="#526f80" points="221.54,-226.45 219.02,-219.25 216.5,-226.45 221.54,-226.45"/>
+</g>
+<!-- q -->
+<g class="node">
+<title>q</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M207.29,-142.25C207.29,-142.25 92.81,-117.35 92.81,-117.35 86.95,-116.08 86.95,-113.52 92.81,-112.25 92.81,-112.25 207.29,-87.35 207.29,-87.35 213.16,-86.08 224.88,-86.08 230.75,-87.35 230.75,-87.35 345.23,-112.25 345.23,-112.25 351.09,-113.52 351.09,-116.08 345.23,-117.35 345.23,-117.35 230.75,-142.25 230.75,-142.25 224.88,-143.52 213.16,-143.52 207.29,-142.25"/>
+<text xml:space="preserve" text-anchor="middle" x="219.02" y="-110.9" font-family="Arial" font-size="13.00" fill="#132f3b">Cấu hình hợp lệ?</text>
+</g>
+<!-- ac&#45;&gt;q -->
+<g class="edge">
+<title>ac&#45;&gt;q</title>
+<path fill="none" stroke="#526f80" d="M219.02,-171.51C219.02,-165.89 219.02,-159.69 219.02,-153.53"/>
+<polygon fill="#526f80" stroke="#526f80" points="221.54,-153.92 219.02,-146.72 216.5,-153.92 221.54,-153.92"/>
+</g>
+<!-- fix -->
+<g class="node">
+<title>fix</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M196.04,-45.6C196.04,-45.6 12,-45.6 12,-45.6 6,-45.6 0,-39.6 0,-33.6 0,-33.6 0,-12 0,-12 0,-6 6,0 12,0 12,0 196.04,0 196.04,0 202.04,0 208.04,-6 208.04,-12 208.04,-12 208.04,-33.6 208.04,-33.6 208.04,-39.6 202.04,-45.6 196.04,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="104.02" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Sửa thành phần hoặc account</text>
+<text xml:space="preserve" text-anchor="middle" x="104.02" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">theo lỗi validation</text>
+</g>
+<!-- q&#45;&gt;fix -->
+<g class="edge">
+<title>q&#45;&gt;fix</title>
+<path fill="none" stroke="#526f80" d="M189.7,-90.86C174.33,-78.83 155.39,-64 139.23,-51.35"/>
+<polygon fill="#526f80" stroke="#526f80" points="140.9,-49.47 133.68,-47.01 137.8,-53.43 140.9,-49.47"/>
+<text xml:space="preserve" text-anchor="middle" x="178.11" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- pkg -->
+<g class="node">
+<title>pkg</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M427.83,-45.6C427.83,-45.6 240.21,-45.6 240.21,-45.6 234.21,-45.6 228.21,-39.6 228.21,-33.6 228.21,-33.6 228.21,-12 228.21,-12 228.21,-6 234.21,0 240.21,0 240.21,0 427.83,0 427.83,0 433.83,0 439.83,-6 439.83,-12 439.83,-12 439.83,-33.6 439.83,-33.6 439.83,-39.6 433.83,-45.6 427.83,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="334.02" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Package đã lưu</text>
+<text xml:space="preserve" text-anchor="middle" x="334.02" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">có thể chọn trong Creative Hub</text>
+</g>
+<!-- q&#45;&gt;pkg -->
+<g class="edge">
+<title>q&#45;&gt;pkg</title>
+<path fill="none" stroke="#526f80" d="M248.34,-90.86C263.71,-78.83 282.65,-64 298.81,-51.35"/>
+<polygon fill="#526f80" stroke="#526f80" points="300.24,-53.43 304.36,-47.01 297.14,-49.47 300.24,-53.43"/>
+<text xml:space="preserve" text-anchor="middle" x="293.85" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Application Template app + kênh → Kênh của gói?.</li><li>Kênh của gói? → Facebook Campaign + Ads + Page (Facebook).</li><li>Kênh của gói? → Google Ads UAC Campaign + Ads (Google Ads).</li><li>Facebook Campaign + Ads + Page → Chọn tactic nếu cần.</li><li>Google Ads UAC Campaign + Ads → Chọn tactic nếu cần.</li><li>Chọn tactic nếu cần → Chọn account cùng kênh và naming template.</li><li>Chọn account cùng kênh và naming template → Cấu hình hợp lệ?.</li><li>Cấu hình hợp lệ? → Sửa thành phần hoặc account theo lỗi validation (Chưa).</li><li>Cấu hình hợp lệ? → Package đã lưu có thể chọn trong Creative Hub (Có).</li></ul></details>
+<p>Account đích và cấu hình chiến dịch là hai đầu vào riêng. Ví dụ một Campaign Template đặt ngân sách USD còn tài khoản đích có mã gần giống một account khác. Kiểm tra cả đơn vị trong mẫu và account ở bước 4 trước khi lưu. Dùng tên campaign sinh thử ở Dry-Run Preview để đối chiếu lại. <a href="user-guide.html#package">Điền bốn bước Package</a>.</p>
+</article><article id="tao-campaign"><h2>Tạo nhiều chiến dịch và theo dõi kết quả</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="557pt" height="665pt"
+ viewBox="0.00 0.00 557.00 665.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 654.2)">
+<!-- s -->
+<g class="node">
+<title>s</title>
+<path fill="#eef3f6" stroke="#526f80" d="M257.6,-643.4C257.6,-643.4 116.2,-643.4 116.2,-643.4 110.2,-643.4 104.2,-637.4 104.2,-631.4 104.2,-631.4 104.2,-609.8 104.2,-609.8 104.2,-603.8 110.2,-597.8 116.2,-597.8 116.2,-597.8 257.6,-597.8 257.6,-597.8 263.6,-597.8 269.6,-603.8 269.6,-609.8 269.6,-609.8 269.6,-631.4 269.6,-631.4 269.6,-637.4 263.6,-643.4 257.6,-643.4"/>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-624.5" font-family="Arial" font-size="13.00" fill="#132f3b">Creative Hub</text>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-608.9" font-family="Arial" font-size="13.00" fill="#132f3b">chọn media và package</text>
+</g>
+<!-- p -->
+<g class="node">
+<title>p</title>
+<path fill="#eef3f6" stroke="#526f80" d="M321.53,-570.8C321.53,-570.8 52.27,-570.8 52.27,-570.8 46.27,-570.8 40.27,-564.8 40.27,-558.8 40.27,-558.8 40.27,-537.2 40.27,-537.2 40.27,-531.2 46.27,-525.2 52.27,-525.2 52.27,-525.2 321.53,-525.2 321.53,-525.2 327.53,-525.2 333.53,-531.2 333.53,-537.2 333.53,-537.2 333.53,-558.8 333.53,-558.8 333.53,-564.8 327.53,-570.8 321.53,-570.8"/>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-551.9" font-family="Arial" font-size="13.00" fill="#132f3b">Dry&#45;Run Preview</text>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-536.3" font-family="Arial" font-size="13.00" fill="#132f3b">kiểm tra số lượng, account, tên và ngân sách</text>
+</g>
+<!-- s&#45;&gt;p -->
+<g class="edge">
+<title>s&#45;&gt;p</title>
+<path fill="none" stroke="#526f80" d="M186.9,-597.65C186.9,-591.99 186.9,-585.8 186.9,-579.78"/>
+<polygon fill="#526f80" stroke="#526f80" points="189.42,-579.89 186.9,-572.69 184.38,-579.89 189.42,-579.89"/>
+</g>
+<!-- gate -->
+<g class="node">
+<title>gate</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M175.35,-494.96C175.35,-494.96 35.97,-455.84 35.97,-455.84 30.19,-454.22 30.19,-450.98 35.97,-449.36 35.97,-449.36 175.35,-410.24 175.35,-410.24 181.12,-408.62 192.68,-408.62 198.45,-410.24 198.45,-410.24 337.83,-449.36 337.83,-449.36 343.61,-450.98 343.61,-454.22 337.83,-455.84 337.83,-455.84 198.45,-494.96 198.45,-494.96 192.68,-496.58 181.12,-496.58 175.35,-494.96"/>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-456.5" font-family="Arial" font-size="13.00" fill="#132f3b">Trong trần hoặc admin</text>
+<text xml:space="preserve" text-anchor="middle" x="186.9" y="-440.9" font-family="Arial" font-size="13.00" fill="#132f3b">đã duyệt mức vượt?</text>
+</g>
+<!-- p&#45;&gt;gate -->
+<g class="edge">
+<title>p&#45;&gt;gate</title>
+<path fill="none" stroke="#526f80" d="M186.9,-524.87C186.9,-519.45 186.9,-513.42 186.9,-507.22"/>
+<polygon fill="#526f80" stroke="#526f80" points="189.42,-507.43 186.9,-500.23 184.38,-507.43 189.42,-507.43"/>
+</g>
+<!-- back -->
+<g class="node">
+<title>back</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M218.49,-367.8C218.49,-367.8 105.31,-367.8 105.31,-367.8 99.31,-367.8 93.31,-361.8 93.31,-355.8 93.31,-355.8 93.31,-334.2 93.31,-334.2 93.31,-328.2 99.31,-322.2 105.31,-322.2 105.31,-322.2 218.49,-322.2 218.49,-322.2 224.49,-322.2 230.49,-328.2 230.49,-334.2 230.49,-334.2 230.49,-355.8 230.49,-355.8 230.49,-361.8 224.49,-367.8 218.49,-367.8"/>
+<text xml:space="preserve" text-anchor="middle" x="161.9" y="-348.9" font-family="Arial" font-size="13.00" fill="#132f3b">Sửa gói / phạm vi</text>
+<text xml:space="preserve" text-anchor="middle" x="161.9" y="-333.3" font-family="Arial" font-size="13.00" fill="#132f3b">và xem lại dự toán</text>
+</g>
+<!-- gate&#45;&gt;back -->
+<g class="edge">
+<title>gate&#45;&gt;back</title>
+<path fill="none" stroke="#526f80" d="M176.95,-409.56C174.33,-398.51 171.56,-386.8 169.11,-376.48"/>
+<polygon fill="#526f80" stroke="#526f80" points="171.61,-376.08 167.5,-369.66 166.71,-377.24 171.61,-376.08"/>
+<text xml:space="preserve" text-anchor="middle" x="186.05" y="-384.1" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- send -->
+<g class="node">
+<title>send</title>
+<path fill="#eef3f6" stroke="#526f80" d="M411.56,-367.8C411.56,-367.8 262.24,-367.8 262.24,-367.8 256.24,-367.8 250.24,-361.8 250.24,-355.8 250.24,-355.8 250.24,-334.2 250.24,-334.2 250.24,-328.2 256.24,-322.2 262.24,-322.2 262.24,-322.2 411.56,-322.2 411.56,-322.2 417.56,-322.2 423.56,-328.2 423.56,-334.2 423.56,-334.2 423.56,-355.8 423.56,-355.8 423.56,-361.8 417.56,-367.8 411.56,-367.8"/>
+<text xml:space="preserve" text-anchor="middle" x="336.9" y="-348.9" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn PAUSED nếu cần</text>
+<text xml:space="preserve" text-anchor="middle" x="336.9" y="-333.3" font-family="Arial" font-size="13.00" fill="#132f3b">Launch → nhận batch ID</text>
+</g>
+<!-- gate&#45;&gt;send -->
+<g class="edge">
+<title>gate&#45;&gt;send</title>
+<path fill="none" stroke="#526f80" d="M232.72,-419.34C253.84,-404.48 278.61,-387.04 298.7,-372.89"/>
+<polygon fill="#526f80" stroke="#526f80" points="299.92,-375.11 304.36,-368.91 297.02,-370.99 299.92,-375.11"/>
+<text xml:space="preserve" text-anchor="middle" x="291.13" y="-384.1" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- job -->
+<g class="node">
+<title>job</title>
+<path fill="#eef3f6" stroke="#526f80" d="M416.6,-295.2C416.6,-295.2 257.2,-295.2 257.2,-295.2 251.2,-295.2 245.2,-289.2 245.2,-283.2 245.2,-283.2 245.2,-271.2 245.2,-271.2 245.2,-265.2 251.2,-259.2 257.2,-259.2 257.2,-259.2 416.6,-259.2 416.6,-259.2 422.6,-259.2 428.6,-265.2 428.6,-271.2 428.6,-271.2 428.6,-283.2 428.6,-283.2 428.6,-289.2 422.6,-295.2 416.6,-295.2"/>
+<text xml:space="preserve" text-anchor="middle" x="336.9" y="-273.3" font-family="Arial" font-size="13.00" fill="#132f3b">Job QUEUED → RUNNING</text>
+</g>
+<!-- send&#45;&gt;job -->
+<g class="edge">
+<title>send&#45;&gt;job</title>
+<path fill="none" stroke="#526f80" d="M336.9,-321.72C336.9,-316.14 336.9,-310.11 336.9,-304.36"/>
+<polygon fill="#526f80" stroke="#526f80" points="339.42,-304.38 336.9,-297.18 334.38,-304.38 339.42,-304.38"/>
+</g>
+<!-- done -->
+<g class="node">
+<title>done</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M208.95,-220C208.95,-220 126.85,-220 126.85,-220 120.85,-220 114.85,-214 114.85,-208 114.85,-208 114.85,-196 114.85,-196 114.85,-190 120.85,-184 126.85,-184 126.85,-184 208.95,-184 208.95,-184 214.95,-184 220.95,-190 220.95,-196 220.95,-196 220.95,-208 220.95,-208 220.95,-214 214.95,-220 208.95,-220"/>
+<text xml:space="preserve" text-anchor="middle" x="167.9" y="-198.1" font-family="Arial" font-size="13.00" fill="#132f3b">SUCCEEDED</text>
+</g>
+<!-- job&#45;&gt;done -->
+<g class="edge">
+<title>job&#45;&gt;done</title>
+<path fill="none" stroke="#526f80" d="M296.85,-258.85C272.61,-248.35 241.55,-234.9 215.99,-223.83"/>
+<polygon fill="#526f80" stroke="#526f80" points="217.25,-221.63 209.64,-221.08 215.24,-226.25 217.25,-221.63"/>
+<text xml:space="preserve" text-anchor="middle" x="280.38" y="-236.3" font-family="Arial" font-size="11.00" fill="#284b59">Xong</text>
+</g>
+<!-- fail -->
+<g class="node">
+<title>fail</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M359.9,-220C359.9,-220 313.9,-220 313.9,-220 307.9,-220 301.9,-214 301.9,-208 301.9,-208 301.9,-196 301.9,-196 301.9,-190 307.9,-184 313.9,-184 313.9,-184 359.9,-184 359.9,-184 365.9,-184 371.9,-190 371.9,-196 371.9,-196 371.9,-208 371.9,-208 371.9,-214 365.9,-220 359.9,-220"/>
+<text xml:space="preserve" text-anchor="middle" x="336.9" y="-198.1" font-family="Arial" font-size="13.00" fill="#132f3b">FAILED</text>
+</g>
+<!-- job&#45;&gt;fail -->
+<g class="edge">
+<title>job&#45;&gt;fail</title>
+<path fill="none" stroke="#526f80" d="M336.9,-258.85C336.9,-249.98 336.9,-239.01 336.9,-229.14"/>
+<polygon fill="#526f80" stroke="#526f80" points="339.42,-229.19 336.9,-221.99 334.38,-229.19 339.42,-229.19"/>
+<text xml:space="preserve" text-anchor="middle" x="345.76" y="-236.3" font-family="Arial" font-size="11.00" fill="#284b59">Lỗi</text>
+</g>
+<!-- read -->
+<g class="node">
+<title>read</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M201.8,-137.6C201.8,-137.6 12,-137.6 12,-137.6 6,-137.6 0,-131.6 0,-125.6 0,-125.6 0,-104 0,-104 0,-98 6,-92 12,-92 12,-92 201.8,-92 201.8,-92 207.8,-92 213.8,-98 213.8,-104 213.8,-104 213.8,-125.6 213.8,-125.6 213.8,-131.6 207.8,-137.6 201.8,-137.6"/>
+<text xml:space="preserve" text-anchor="middle" x="106.9" y="-118.7" font-family="Arial" font-size="13.00" fill="#132f3b">Xem campaign ID / phản hồi ad</text>
+<text xml:space="preserve" text-anchor="middle" x="106.9" y="-103.1" font-family="Arial" font-size="13.00" fill="#132f3b">đọc Intraday khi có dữ liệu</text>
+</g>
+<!-- done&#45;&gt;read -->
+<g class="edge">
+<title>done&#45;&gt;read</title>
+<path fill="none" stroke="#526f80" d="M155.56,-183.76C147.57,-172.6 136.96,-157.79 127.69,-144.84"/>
+<polygon fill="#526f80" stroke="#526f80" points="129.83,-143.5 123.59,-139.11 125.73,-146.43 129.83,-143.5"/>
+</g>
+<!-- retry -->
+<g class="node">
+<title>retry</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M325.38,-141.45C325.38,-141.45 245.2,-118.15 245.2,-118.15 239.44,-116.47 239.44,-113.13 245.2,-111.45 245.2,-111.45 325.38,-88.15 325.38,-88.15 331.14,-86.47 342.66,-86.47 348.42,-88.15 348.42,-88.15 428.6,-111.45 428.6,-111.45 434.36,-113.13 434.36,-116.47 428.6,-118.15 428.6,-118.15 348.42,-141.45 348.42,-141.45 342.66,-143.13 331.14,-143.13 325.38,-141.45"/>
+<text xml:space="preserve" text-anchor="middle" x="336.9" y="-110.9" font-family="Arial" font-size="13.00" fill="#132f3b">Có thể retry?</text>
+</g>
+<!-- fail&#45;&gt;retry -->
+<g class="edge">
+<title>fail&#45;&gt;retry</title>
+<path fill="none" stroke="#526f80" d="M336.9,-183.76C336.9,-175.1 336.9,-164.24 336.9,-153.76"/>
+<polygon fill="#526f80" stroke="#526f80" points="339.42,-153.81 336.9,-146.61 334.38,-153.81 339.42,-153.81"/>
+</g>
+<!-- re -->
+<g class="node">
+<title>re</title>
+<path fill="#eef3f6" stroke="#526f80" d="M523.9,-45.6C523.9,-45.6 417.9,-45.6 417.9,-45.6 411.9,-45.6 405.9,-39.6 405.9,-33.6 405.9,-33.6 405.9,-12 405.9,-12 405.9,-6 411.9,0 417.9,0 417.9,0 523.9,0 523.9,0 529.9,0 535.9,-6 535.9,-12 535.9,-12 535.9,-33.6 535.9,-33.6 535.9,-39.6 529.9,-45.6 523.9,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="470.9" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Sửa nguyên nhân</text>
+<text xml:space="preserve" text-anchor="middle" x="470.9" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">Retry job cũ</text>
+</g>
+<!-- retry&#45;&gt;re -->
+<g class="edge">
+<title>retry&#45;&gt;re</title>
+<path fill="none" stroke="#526f80" d="M367.31,-93.38C386.09,-80.76 410.42,-64.42 430.78,-50.75"/>
+<polygon fill="#526f80" stroke="#526f80" points="431.97,-52.98 436.54,-46.88 429.16,-48.8 431.97,-52.98"/>
+<text xml:space="preserve" text-anchor="middle" x="422.93" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- hold -->
+<g class="node">
+<title>hold</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M373.79,-45.6C373.79,-45.6 184.01,-45.6 184.01,-45.6 178.01,-45.6 172.01,-39.6 172.01,-33.6 172.01,-33.6 172.01,-12 172.01,-12 172.01,-6 178.01,0 184.01,0 184.01,0 373.79,0 373.79,0 379.79,0 385.79,-6 385.79,-12 385.79,-12 385.79,-33.6 385.79,-33.6 385.79,-39.6 379.79,-45.6 373.79,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="278.9" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">Đối soát account, ID và kết quả</text>
+<text xml:space="preserve" text-anchor="middle" x="278.9" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">trên nền tảng nếu chưa rõ</text>
+</g>
+<!-- retry&#45;&gt;hold -->
+<g class="edge">
+<title>retry&#45;&gt;hold</title>
+<path fill="none" stroke="#526f80" d="M321.05,-89.21C313.83,-78 305.23,-64.65 297.68,-52.95"/>
+<polygon fill="#526f80" stroke="#526f80" points="299.98,-51.86 293.96,-47.18 295.75,-54.59 299.98,-51.86"/>
+<text xml:space="preserve" text-anchor="middle" x="325.54" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Không</text>
+</g>
+<!-- re&#45;&gt;job -->
+<g class="edge">
+<title>re&#45;&gt;job</title>
+<path fill="none" stroke="#526f80" d="M470.56,-45.83C469.4,-70.92 465.1,-112.6 449.9,-144.8 429.3,-188.44 390.15,-228.98 363.78,-253.17"/>
+<polygon fill="#526f80" stroke="#526f80" points="362.15,-251.25 358.5,-257.95 365.53,-254.99 362.15,-251.25"/>
+<text xml:space="preserve" text-anchor="middle" x="476.06" y="-161.1" font-family="Arial" font-size="11.00" fill="#284b59">Xếp hàng lại</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Creative Hub chọn media và package → Dry-Run Preview kiểm tra số lượng, account, tên và ngân sách.</li><li>Dry-Run Preview kiểm tra số lượng, account, tên và ngân sách → Trong trần hoặc admin đã duyệt mức vượt?.</li><li>Trong trần hoặc admin đã duyệt mức vượt? → Sửa gói / phạm vi và xem lại dự toán (Chưa).</li><li>Trong trần hoặc admin đã duyệt mức vượt? → Chọn PAUSED nếu cần Launch → nhận batch ID (Có).</li><li>Chọn PAUSED nếu cần Launch → nhận batch ID → Job QUEUED → RUNNING.</li><li>Job QUEUED → RUNNING → SUCCEEDED (Xong).</li><li>Job QUEUED → RUNNING → FAILED (Lỗi).</li><li>SUCCEEDED → Xem campaign ID / phản hồi ad đọc Intraday khi có dữ liệu.</li><li>FAILED → Có thể retry?.</li><li>Có thể retry? → Sửa nguyên nhân Retry job cũ (Có).</li><li>Có thể retry? → Đối soát account, ID và kết quả trên nền tảng nếu chưa rõ (Không).</li><li>Sửa nguyên nhân Retry job cũ → Job QUEUED → RUNNING (Xếp hàng lại).</li></ul></details>
+<p>Mỗi package tự chia danh sách media thành các campaign theo sức chứa G × V. Chọn nhiều package có thể nhân tổng ngân sách ngày. Với dự toán vượt trần, operator sửa phạm vi hoặc nhờ admin xem xét mức vượt. Sau khi gửi, mã batch là điểm tra cứu. Job thành công có thể vẫn tạo campaign PAUSED. Trạng thái duyệt từng ad nằm ở <strong>Lịch sử launch → Đọc trạng thái provider</strong> đối với job live. <a href="user-guide.html#bulk-launch">Hướng dẫn đọc preview, job và lỗi</a>.</p>
+</article><article id="lich-meta"><h2>Quy tắc dự kiến và lịch thực thi Meta</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="580pt" height="599pt"
+ viewBox="0.00 0.00 580.00 599.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 588.6)">
+<!-- rule -->
+<g class="node">
+<title>rule</title>
+<path fill="#eef3f6" stroke="#526f80" d="M313.15,-577.8C313.15,-577.8 61.23,-577.8 61.23,-577.8 55.23,-577.8 49.23,-571.8 49.23,-565.8 49.23,-565.8 49.23,-544.2 49.23,-544.2 49.23,-538.2 55.23,-532.2 61.23,-532.2 61.23,-532.2 313.15,-532.2 313.15,-532.2 319.15,-532.2 325.15,-538.2 325.15,-544.2 325.15,-544.2 325.15,-565.8 325.15,-565.8 325.15,-571.8 319.15,-577.8 313.15,-577.8"/>
+<text xml:space="preserve" text-anchor="middle" x="187.19" y="-558.9" font-family="Arial" font-size="13.00" fill="#132f3b">Tạo tactic</text>
+<text xml:space="preserve" text-anchor="middle" x="187.19" y="-543.3" font-family="Arial" font-size="13.00" fill="#132f3b">điều kiện AND, giờ, hành động, tần suất</text>
+</g>
+<!-- sim -->
+<g class="node">
+<title>sim</title>
+<path fill="#eef3f6" stroke="#526f80" d="M255,-505.2C255,-505.2 119.38,-505.2 119.38,-505.2 113.38,-505.2 107.38,-499.2 107.38,-493.2 107.38,-493.2 107.38,-471.6 107.38,-471.6 107.38,-465.6 113.38,-459.6 119.38,-459.6 119.38,-459.6 255,-459.6 255,-459.6 261,-459.6 267,-465.6 267,-471.6 267,-471.6 267,-493.2 267,-493.2 267,-499.2 261,-505.2 255,-505.2"/>
+<text xml:space="preserve" text-anchor="middle" x="187.19" y="-486.3" font-family="Arial" font-size="13.00" fill="#132f3b">Mô phỏng</text>
+<text xml:space="preserve" text-anchor="middle" x="187.19" y="-470.7" font-family="Arial" font-size="13.00" fill="#132f3b">campaign + ngày + giờ</text>
+</g>
+<!-- rule&#45;&gt;sim -->
+<g class="edge">
+<title>rule&#45;&gt;sim</title>
+<path fill="none" stroke="#526f80" d="M187.19,-532.05C187.19,-526.39 187.19,-520.2 187.19,-514.18"/>
+<polygon fill="#526f80" stroke="#526f80" points="189.71,-514.29 187.19,-507.09 184.67,-514.29 189.71,-514.29"/>
+</g>
+<!-- want -->
+<g class="node">
+<title>want</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M175.39,-430.43C175.39,-430.43 35.78,-404.77 35.78,-404.77 29.88,-403.68 29.88,-401.52 35.78,-400.43 35.78,-400.43 175.39,-374.77 175.39,-374.77 181.29,-373.68 193.09,-373.68 198.99,-374.77 198.99,-374.77 338.6,-400.43 338.6,-400.43 344.5,-401.52 344.5,-403.68 338.6,-404.77 338.6,-404.77 198.99,-430.43 198.99,-430.43 193.09,-431.52 181.29,-431.52 175.39,-430.43"/>
+<text xml:space="preserve" text-anchor="middle" x="187.19" y="-398.7" font-family="Arial" font-size="13.00" fill="#132f3b">Cần áp dụng thực tế?</text>
+</g>
+<!-- sim&#45;&gt;want -->
+<g class="edge">
+<title>sim&#45;&gt;want</title>
+<path fill="none" stroke="#526f80" d="M187.19,-459.31C187.19,-453.69 187.19,-447.49 187.19,-441.33"/>
+<polygon fill="#526f80" stroke="#526f80" points="189.71,-441.72 187.19,-434.52 184.67,-441.72 189.71,-441.72"/>
+</g>
+<!-- stop -->
+<g class="node">
+<title>stop</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M192.38,-333.4C192.38,-333.4 12,-333.4 12,-333.4 6,-333.4 0,-327.4 0,-321.4 0,-321.4 0,-299.8 0,-299.8 0,-293.8 6,-287.8 12,-287.8 12,-287.8 192.38,-287.8 192.38,-287.8 198.38,-287.8 204.38,-293.8 204.38,-299.8 204.38,-299.8 204.38,-321.4 204.38,-321.4 204.38,-327.4 198.38,-333.4 192.38,-333.4"/>
+<text xml:space="preserve" text-anchor="middle" x="102.19" y="-314.5" font-family="Arial" font-size="13.00" fill="#132f3b">Đọc lý do và kết quả dự kiến</text>
+<text xml:space="preserve" text-anchor="middle" x="102.19" y="-298.9" font-family="Arial" font-size="13.00" fill="#132f3b">điều chỉnh rule khi cần</text>
+</g>
+<!-- want&#45;&gt;stop -->
+<g class="edge">
+<title>want&#45;&gt;stop</title>
+<path fill="none" stroke="#526f80" d="M163.51,-376.53C152.82,-365.21 140.13,-351.78 129.08,-340.07"/>
+<polygon fill="#526f80" stroke="#526f80" points="130.95,-338.38 124.17,-334.88 127.29,-341.84 130.95,-338.38"/>
+<text xml:space="preserve" text-anchor="middle" x="186.37" y="-349.7" font-family="Arial" font-size="11.00" fill="#284b59">Chỉ mô phỏng</text>
+</g>
+<!-- enable -->
+<g class="node">
+<title>enable</title>
+<path fill="#eef3f6" stroke="#526f80" d="M448.28,-333.4C448.28,-333.4 236.1,-333.4 236.1,-333.4 230.1,-333.4 224.1,-327.4 224.1,-321.4 224.1,-321.4 224.1,-299.8 224.1,-299.8 224.1,-293.8 230.1,-287.8 236.1,-287.8 236.1,-287.8 448.28,-287.8 448.28,-287.8 454.28,-287.8 460.28,-293.8 460.28,-299.8 460.28,-299.8 460.28,-321.4 460.28,-321.4 460.28,-327.4 454.28,-333.4 448.28,-333.4"/>
+<text xml:space="preserve" text-anchor="middle" x="342.19" y="-314.5" font-family="Arial" font-size="13.00" fill="#132f3b">Chọn campaign Meta đủ điều kiện</text>
+<text xml:space="preserve" text-anchor="middle" x="342.19" y="-298.9" font-family="Arial" font-size="13.00" fill="#132f3b">nhập trần, cooldown rồi bật lịch</text>
+</g>
+<!-- want&#45;&gt;enable -->
+<g class="edge">
+<title>want&#45;&gt;enable</title>
+<path fill="none" stroke="#526f80" d="M225.5,-379.35C247.01,-366.87 273.98,-351.21 296.57,-338.09"/>
+<polygon fill="#526f80" stroke="#526f80" points="297.78,-340.3 302.74,-334.51 295.25,-335.94 297.78,-340.3"/>
+<text xml:space="preserve" text-anchor="middle" x="285.6" y="-349.7" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- check -->
+<g class="node">
+<title>check</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M330.74,-257.2C330.74,-257.2 208.51,-218.8 208.51,-218.8 202.78,-217 202.78,-213.4 208.51,-211.6 208.51,-211.6 330.74,-173.2 330.74,-173.2 336.47,-171.4 347.91,-171.4 353.64,-173.2 353.64,-173.2 475.87,-211.6 475.87,-211.6 481.6,-213.4 481.6,-217 475.87,-218.8 475.87,-218.8 353.64,-257.2 353.64,-257.2 347.91,-259 336.47,-259 330.74,-257.2"/>
+<text xml:space="preserve" text-anchor="middle" x="342.19" y="-219.1" font-family="Arial" font-size="13.00" fill="#132f3b">Đến kỳ, đủ dữ liệu</text>
+<text xml:space="preserve" text-anchor="middle" x="342.19" y="-203.5" font-family="Arial" font-size="13.00" fill="#132f3b">và thỏa điều kiện?</text>
+</g>
+<!-- enable&#45;&gt;check -->
+<g class="edge">
+<title>enable&#45;&gt;check</title>
+<path fill="none" stroke="#526f80" d="M342.19,-287.47C342.19,-282.05 342.19,-276.02 342.19,-269.82"/>
+<polygon fill="#526f80" stroke="#526f80" points="344.71,-270.03 342.19,-262.83 339.67,-270.03 344.71,-270.03"/>
+</g>
+<!-- skip -->
+<g class="node">
+<title>skip</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M316.61,-130.4C316.61,-130.4 259.77,-130.4 259.77,-130.4 253.77,-130.4 247.77,-124.4 247.77,-118.4 247.77,-118.4 247.77,-96.8 247.77,-96.8 247.77,-90.8 253.77,-84.8 259.77,-84.8 259.77,-84.8 316.61,-84.8 316.61,-84.8 322.61,-84.8 328.61,-90.8 328.61,-96.8 328.61,-96.8 328.61,-118.4 328.61,-118.4 328.61,-124.4 322.61,-130.4 316.61,-130.4"/>
+<text xml:space="preserve" text-anchor="middle" x="288.19" y="-111.5" font-family="Arial" font-size="13.00" fill="#132f3b">SKIPPED</text>
+<text xml:space="preserve" text-anchor="middle" x="288.19" y="-95.9" font-family="Arial" font-size="13.00" fill="#132f3b">đọc lý do</text>
+</g>
+<!-- check&#45;&gt;skip -->
+<g class="edge">
+<title>check&#45;&gt;skip</title>
+<path fill="none" stroke="#526f80" d="M322.39,-175.48C316.13,-163.23 309.31,-149.9 303.42,-138.38"/>
+<polygon fill="#526f80" stroke="#526f80" points="305.72,-137.35 300.2,-132.08 301.23,-139.64 305.72,-137.35"/>
+<text xml:space="preserve" text-anchor="middle" x="325.1" y="-146.7" font-family="Arial" font-size="11.00" fill="#284b59">Chưa</text>
+</g>
+<!-- write -->
+<g class="node">
+<title>write</title>
+<path fill="#eef3f6" stroke="#526f80" d="M545.91,-130.4C545.91,-130.4 360.47,-130.4 360.47,-130.4 354.47,-130.4 348.47,-124.4 348.47,-118.4 348.47,-118.4 348.47,-96.8 348.47,-96.8 348.47,-90.8 354.47,-84.8 360.47,-84.8 360.47,-84.8 545.91,-84.8 545.91,-84.8 551.91,-84.8 557.91,-90.8 557.91,-96.8 557.91,-96.8 557.91,-118.4 557.91,-118.4 557.91,-124.4 551.91,-130.4 545.91,-130.4"/>
+<text xml:space="preserve" text-anchor="middle" x="453.19" y="-111.5" font-family="Arial" font-size="13.00" fill="#132f3b">Gửi thay đổi / đối soát</text>
+<text xml:space="preserve" text-anchor="middle" x="453.19" y="-95.9" font-family="Arial" font-size="13.00" fill="#132f3b">VERIFY nếu đang chờ đọc lại</text>
+</g>
+<!-- check&#45;&gt;write -->
+<g class="edge">
+<title>check&#45;&gt;write</title>
+<path fill="none" stroke="#526f80" d="M377.62,-180.5C392.47,-166.36 409.54,-150.12 423.7,-136.65"/>
+<polygon fill="#526f80" stroke="#526f80" points="425.4,-138.51 428.88,-131.72 421.93,-134.86 425.4,-138.51"/>
+<text xml:space="preserve" text-anchor="middle" x="421.15" y="-146.7" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- confirm -->
+<g class="node">
+<title>confirm</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M535.78,-45.6C535.78,-45.6 370.6,-45.6 370.6,-45.6 364.6,-45.6 358.6,-39.6 358.6,-33.6 358.6,-33.6 358.6,-12 358.6,-12 358.6,-6 364.6,0 370.6,0 370.6,0 535.78,0 535.78,0 541.78,0 547.78,-6 547.78,-12 547.78,-12 547.78,-33.6 547.78,-33.6 547.78,-39.6 541.78,-45.6 535.78,-45.6"/>
+<text xml:space="preserve" text-anchor="middle" x="453.19" y="-26.7" font-family="Arial" font-size="13.00" fill="#132f3b">CONFIRMED</text>
+<text xml:space="preserve" text-anchor="middle" x="453.19" y="-11.1" font-family="Arial" font-size="13.00" fill="#132f3b">đã đọc lại giá trị trên Meta</text>
+</g>
+<!-- write&#45;&gt;confirm -->
+<g class="edge">
+<title>write&#45;&gt;confirm</title>
+<path fill="none" stroke="#526f80" d="M453.19,-84.41C453.19,-75.22 453.19,-64.41 453.19,-54.48"/>
+<polygon fill="#526f80" stroke="#526f80" points="455.71,-54.76 453.19,-47.56 450.67,-54.76 455.71,-54.76"/>
+<text xml:space="preserve" text-anchor="middle" x="490.18" y="-61.9" font-family="Arial" font-size="11.00" fill="#284b59">Khớp kết quả</text>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Tạo tactic điều kiện AND, giờ, hành động, tần suất → Mô phỏng campaign + ngày + giờ.</li><li>Mô phỏng campaign + ngày + giờ → Cần áp dụng thực tế?.</li><li>Cần áp dụng thực tế? → Đọc lý do và kết quả dự kiến điều chỉnh rule khi cần (Chỉ mô phỏng).</li><li>Cần áp dụng thực tế? → Chọn campaign Meta đủ điều kiện nhập trần, cooldown rồi bật lịch (Có).</li><li>Chọn campaign Meta đủ điều kiện nhập trần, cooldown rồi bật lịch → Đến kỳ, đủ dữ liệu và thỏa điều kiện?.</li><li>Đến kỳ, đủ dữ liệu và thỏa điều kiện? → SKIPPED đọc lý do (Chưa).</li><li>Đến kỳ, đủ dữ liệu và thỏa điều kiện? → Gửi thay đổi / đối soát VERIFY nếu đang chờ đọc lại (Có).</li><li>Gửi thay đổi / đối soát VERIFY nếu đang chờ đọc lại → CONFIRMED đã đọc lại giá trị trên Meta (Khớp kết quả).</li></ul></details>
+<p>Mô phỏng dùng số lũy kế đến hết giờ được chọn và giải thích từng rule. Khi nhiều rule khớp, rule khớp đầu tiên được chọn. Việc ghi thay đổi lên Meta còn tùy lịch đã bật, account/campaign đủ điều kiện, cooldown, trần ngân sách và dữ liệu mới. Dừng lịch chặn các lần chạy tiếp theo. <a href="user-guide.html#tactic">Cách xây rule và đọc nhật ký</a>.</p>
+</article><article id="xuat-bang"><h2>Xuất và bàn giao báo cáo</h2>
+<figure class="graph-scroll"><svg role="img" aria-label="Sơ đồ. Xem các bước bên dưới." width="621pt" height="614pt"
+ viewBox="0.00 0.00 621.00 614.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g class="graph" transform="scale(1 1) rotate(0) translate(10.8 603)">
+<!-- s -->
+<g class="node">
+<title>s</title>
+<path fill="#eef3f6" stroke="#526f80" d="M297.29,-592.2C297.29,-592.2 95.23,-592.2 95.23,-592.2 89.23,-592.2 83.23,-586.2 83.23,-580.2 83.23,-580.2 83.23,-558.6 83.23,-558.6 83.23,-552.6 89.23,-546.6 95.23,-546.6 95.23,-546.6 297.29,-546.6 297.29,-546.6 303.29,-546.6 309.29,-552.6 309.29,-558.6 309.29,-558.6 309.29,-580.2 309.29,-580.2 309.29,-586.2 303.29,-592.2 297.29,-592.2"/>
+<text xml:space="preserve" text-anchor="middle" x="196.26" y="-573.3" font-family="Arial" font-size="13.00" fill="#132f3b">Xem báo cáo</text>
+<text xml:space="preserve" text-anchor="middle" x="196.26" y="-557.7" font-family="Arial" font-size="13.00" fill="#132f3b">chọn app, kỳ, phạm vi và đơn vị</text>
+</g>
+<!-- c -->
+<g class="node">
+<title>c</title>
+<path fill="#eef3f6" stroke="#526f80" d="M287.9,-519.6C287.9,-519.6 104.63,-519.6 104.63,-519.6 98.63,-519.6 92.63,-513.6 92.63,-507.6 92.63,-507.6 92.63,-495.6 92.63,-495.6 92.63,-489.6 98.63,-483.6 104.63,-483.6 104.63,-483.6 287.9,-483.6 287.9,-483.6 293.9,-483.6 299.9,-489.6 299.9,-495.6 299.9,-495.6 299.9,-507.6 299.9,-507.6 299.9,-513.6 293.9,-519.6 287.9,-519.6"/>
+<text xml:space="preserve" text-anchor="middle" x="196.26" y="-497.7" font-family="Arial" font-size="13.00" fill="#132f3b">Rà số dòng, cột và ngày thiếu</text>
+</g>
+<!-- s&#45;&gt;c -->
+<g class="edge">
+<title>s&#45;&gt;c</title>
+<path fill="none" stroke="#526f80" d="M196.26,-546.12C196.26,-540.54 196.26,-534.51 196.26,-528.76"/>
+<polygon fill="#526f80" stroke="#526f80" points="198.78,-528.78 196.26,-521.58 193.74,-528.78 198.78,-528.78"/>
+</g>
+<!-- f -->
+<g class="node">
+<title>f</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M184.49,-454.28C184.49,-454.28 55.65,-428.92 55.65,-428.92 49.76,-427.76 49.76,-425.44 55.65,-424.28 55.65,-424.28 184.49,-398.92 184.49,-398.92 190.38,-397.76 202.15,-397.76 208.04,-398.92 208.04,-398.92 336.87,-424.28 336.87,-424.28 342.76,-425.44 342.76,-427.76 336.87,-428.92 336.87,-428.92 208.04,-454.28 208.04,-454.28 202.15,-455.44 190.38,-455.44 184.49,-454.28"/>
+<text xml:space="preserve" text-anchor="middle" x="196.26" y="-422.7" font-family="Arial" font-size="13.00" fill="#132f3b">Cần bàn giao ở đâu?</text>
+</g>
+<!-- c&#45;&gt;f -->
+<g class="edge">
+<title>c&#45;&gt;f</title>
+<path fill="none" stroke="#526f80" d="M196.26,-483.3C196.26,-477.91 196.26,-471.74 196.26,-465.51"/>
+<polygon fill="#526f80" stroke="#526f80" points="198.78,-465.76 196.26,-458.56 193.74,-465.76 198.78,-465.76"/>
+</g>
+<!-- x -->
+<g class="node">
+<title>x</title>
+<path fill="#eef3f6" stroke="#526f80" d="M168.52,-298.8C168.52,-298.8 12,-298.8 12,-298.8 6,-298.8 0,-292.8 0,-286.8 0,-286.8 0,-265.2 0,-265.2 0,-259.2 6,-253.2 12,-253.2 12,-253.2 168.52,-253.2 168.52,-253.2 174.52,-253.2 180.52,-259.2 180.52,-265.2 180.52,-265.2 180.52,-286.8 180.52,-286.8 180.52,-292.8 174.52,-298.8 168.52,-298.8"/>
+<text xml:space="preserve" text-anchor="middle" x="90.26" y="-279.9" font-family="Arial" font-size="13.00" fill="#132f3b">Excel (.xml)</text>
+<text xml:space="preserve" text-anchor="middle" x="90.26" y="-264.3" font-family="Arial" font-size="13.00" fill="#132f3b">tải file rồi mở bằng Excel</text>
+</g>
+<!-- f&#45;&gt;x -->
+<g class="edge">
+<title>f&#45;&gt;x</title>
+<path fill="none" stroke="#526f80" d="M172.64,-400.87C167.71,-395.34 162.67,-389.39 158.26,-383.6 139.2,-358.62 120.2,-328.25 107.15,-306.33"/>
+<polygon fill="#526f80" stroke="#526f80" points="109.39,-305.17 103.56,-300.25 105.05,-307.73 109.39,-305.17"/>
+<text xml:space="preserve" text-anchor="middle" x="169.26" y="-373.7" font-family="Arial" font-size="11.00" fill="#284b59">Tệp</text>
+</g>
+<!-- y -->
+<g class="node">
+<title>y</title>
+<path fill="#eef3f6" stroke="#526f80" d="M270.65,-167.2C270.65,-167.2 119.87,-167.2 119.87,-167.2 113.87,-167.2 107.87,-161.2 107.87,-155.2 107.87,-155.2 107.87,-133.6 107.87,-133.6 107.87,-127.6 113.87,-121.6 119.87,-121.6 119.87,-121.6 270.65,-121.6 270.65,-121.6 276.65,-121.6 282.65,-127.6 282.65,-133.6 282.65,-133.6 282.65,-155.2 282.65,-155.2 282.65,-161.2 276.65,-167.2 270.65,-167.2"/>
+<text xml:space="preserve" text-anchor="middle" x="195.26" y="-148.3" font-family="Arial" font-size="13.00" fill="#132f3b">Sheet có sẵn</text>
+<text xml:space="preserve" text-anchor="middle" x="195.26" y="-132.7" font-family="Arial" font-size="13.00" fill="#132f3b">sao chép và dán vào ô A1</text>
+</g>
+<!-- f&#45;&gt;y -->
+<g class="edge">
+<title>f&#45;&gt;y</title>
+<path fill="none" stroke="#526f80" d="M196.16,-396.14C195.97,-342.64 195.56,-230.02 195.37,-175.82"/>
+<polygon fill="#526f80" stroke="#526f80" points="197.89,-176.03 195.35,-168.84 192.85,-176.05 197.89,-176.03"/>
+<text xml:space="preserve" text-anchor="middle" x="219.55" y="-331.3" font-family="Arial" font-size="11.00" fill="#284b59">Clipboard</text>
+</g>
+<!-- z -->
+<g class="node">
+<title>z</title>
+<path fill="#eef3f6" stroke="#526f80" d="M464.81,-357.4C464.81,-357.4 275.72,-357.4 275.72,-357.4 269.72,-357.4 263.72,-351.4 263.72,-345.4 263.72,-345.4 263.72,-323.8 263.72,-323.8 263.72,-317.8 269.72,-311.8 275.72,-311.8 275.72,-311.8 464.81,-311.8 464.81,-311.8 470.81,-311.8 476.81,-317.8 476.81,-323.8 476.81,-323.8 476.81,-345.4 476.81,-345.4 476.81,-351.4 470.81,-357.4 464.81,-357.4"/>
+<text xml:space="preserve" text-anchor="middle" x="370.26" y="-338.5" font-family="Arial" font-size="13.00" fill="#132f3b">Sheet mới</text>
+<text xml:space="preserve" text-anchor="middle" x="370.26" y="-322.9" font-family="Arial" font-size="13.00" fill="#132f3b">đăng nhập Google / cấp quyền</text>
+</g>
+<!-- f&#45;&gt;z -->
+<g class="edge">
+<title>f&#45;&gt;z</title>
+<path fill="none" stroke="#526f80" d="M237.5,-404.27C262.1,-391.54 293.53,-375.29 319.64,-361.79"/>
+<polygon fill="#526f80" stroke="#526f80" points="320.62,-364.11 325.86,-358.57 318.3,-359.64 320.62,-364.11"/>
+<text xml:space="preserve" text-anchor="middle" x="330.94" y="-373.7" font-family="Arial" font-size="11.00" fill="#284b59">Google Drive</text>
+</g>
+<!-- o -->
+<g class="node">
+<title>o</title>
+<path fill="#e0f2e9" stroke="#34816c" d="M257.7,-36C257.7,-36 70.83,-36 70.83,-36 64.83,-36 58.83,-30 58.83,-24 58.83,-24 58.83,-12 58.83,-12 58.83,-6 64.83,0 70.83,0 70.83,0 257.7,0 257.7,0 263.7,0 269.7,-6 269.7,-12 269.7,-12 269.7,-24 269.7,-24 269.7,-30 263.7,-36 257.7,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="164.26" y="-14.1" font-family="Arial" font-size="13.00" fill="#132f3b">Đối chiếu số và ghi rõ phạm vi</text>
+</g>
+<!-- x&#45;&gt;o -->
+<g class="edge">
+<title>x&#45;&gt;o</title>
+<path fill="none" stroke="#526f80" d="M89.77,-252.83C89.72,-222.48 91.88,-166.62 106.26,-121.6 115.37,-93.08 133.01,-63.65 146.46,-43.66"/>
+<polygon fill="#526f80" stroke="#526f80" points="148.53,-45.1 150.52,-37.73 144.37,-42.25 148.53,-45.1"/>
+</g>
+<!-- y&#45;&gt;o -->
+<g class="edge">
+<title>y&#45;&gt;o</title>
+<path fill="none" stroke="#526f80" d="M188.75,-121.35C187.55,-117.13 186.34,-112.74 185.26,-108.6 179.65,-87.08 173.93,-62.46 169.88,-44.49"/>
+<polygon fill="#526f80" stroke="#526f80" points="172.4,-44.19 168.37,-37.72 167.48,-45.29 172.4,-44.19"/>
+</g>
+<!-- id -->
+<g class="node">
+<title>id</title>
+<path fill="#fef2cc" stroke="#a8761e" d="M358.55,-237.58C358.55,-237.58 247.67,-212.82 247.67,-212.82 241.81,-211.51 241.81,-208.89 247.67,-207.58 247.67,-207.58 358.55,-182.82 358.55,-182.82 364.41,-181.51 376.12,-181.51 381.97,-182.82 381.97,-182.82 492.86,-207.58 492.86,-207.58 498.71,-208.89 498.71,-211.51 492.86,-212.82 492.86,-212.82 381.97,-237.58 381.97,-237.58 376.12,-238.89 364.41,-238.89 358.55,-237.58"/>
+<text xml:space="preserve" text-anchor="middle" x="370.26" y="-206.3" font-family="Arial" font-size="13.00" fill="#132f3b">Có liên kết Sheet?</text>
+</g>
+<!-- z&#45;&gt;id -->
+<g class="edge">
+<title>z&#45;&gt;id</title>
+<path fill="none" stroke="#526f80" d="M370.26,-311.43C370.26,-294.07 370.26,-269.52 370.26,-249.06"/>
+<polygon fill="#526f80" stroke="#526f80" points="372.78,-249.29 370.26,-242.09 367.74,-249.29 372.78,-249.29"/>
+</g>
+<!-- link -->
+<g class="node">
+<title>link</title>
+<path fill="#eef3f6" stroke="#526f80" d="M355.57,-103.8C355.57,-103.8 206.96,-103.8 206.96,-103.8 200.96,-103.8 194.96,-97.8 194.96,-91.8 194.96,-91.8 194.96,-79.8 194.96,-79.8 194.96,-73.8 200.96,-67.8 206.96,-67.8 206.96,-67.8 355.57,-67.8 355.57,-67.8 361.57,-67.8 367.57,-73.8 367.57,-79.8 367.57,-79.8 367.57,-91.8 367.57,-91.8 367.57,-97.8 361.57,-103.8 355.57,-103.8"/>
+<text xml:space="preserve" text-anchor="middle" x="281.26" y="-81.9" font-family="Arial" font-size="13.00" fill="#132f3b">Mở Google Sheet đã tạo</text>
+</g>
+<!-- id&#45;&gt;link -->
+<g class="edge">
+<title>id&#45;&gt;link</title>
+<path fill="none" stroke="#526f80" d="M351.82,-183.84C336.34,-162.54 314.35,-132.31 299.05,-111.26"/>
+<polygon fill="#526f80" stroke="#526f80" points="301.1,-109.8 294.83,-105.46 297.03,-112.76 301.1,-109.8"/>
+<text xml:space="preserve" text-anchor="middle" x="345.96" y="-141.1" font-family="Arial" font-size="11.00" fill="#284b59">Có</text>
+</g>
+<!-- alt -->
+<g class="node">
+<title>alt</title>
+<path fill="#fae9e0" stroke="#ad6b48" d="M587.08,-108.6C587.08,-108.6 399.44,-108.6 399.44,-108.6 393.44,-108.6 387.44,-102.6 387.44,-96.6 387.44,-96.6 387.44,-75 387.44,-75 387.44,-69 393.44,-63 399.44,-63 399.44,-63 587.08,-63 587.08,-63 593.08,-63 599.08,-69 599.08,-75 599.08,-75 599.08,-96.6 599.08,-96.6 599.08,-102.6 593.08,-108.6 587.08,-108.6"/>
+<text xml:space="preserve" text-anchor="middle" x="493.26" y="-89.7" font-family="Arial" font-size="13.00" fill="#132f3b">Kiểm tra cấu hình Google</text>
+<text xml:space="preserve" text-anchor="middle" x="493.26" y="-74.1" font-family="Arial" font-size="13.00" fill="#132f3b">hoặc dùng bản sao chép / XML</text>
+</g>
+<!-- id&#45;&gt;alt -->
+<g class="edge">
+<title>id&#45;&gt;alt</title>
+<path fill="none" stroke="#526f80" d="M394.27,-185.31C414.5,-165.17 443.5,-136.32 464.88,-115.05"/>
+<polygon fill="#526f80" stroke="#526f80" points="466.57,-116.91 469.9,-110.05 463.02,-113.34 466.57,-116.91"/>
+<text xml:space="preserve" text-anchor="middle" x="465.78" y="-141.1" font-family="Arial" font-size="11.00" fill="#284b59">Lỗi</text>
+</g>
+<!-- link&#45;&gt;o -->
+<g class="edge">
+<title>link&#45;&gt;o</title>
+<path fill="none" stroke="#526f80" d="M250.22,-67.34C235.55,-59.09 217.92,-49.18 202.45,-40.47"/>
+<polygon fill="#526f80" stroke="#526f80" points="203.88,-38.39 196.37,-37.06 201.41,-42.78 203.88,-38.39"/>
+</g>
+</g>
+</svg>
+</figure><details><summary>Đọc các nhánh dưới dạng văn bản</summary><ul><li>Xem báo cáo chọn app, kỳ, phạm vi và đơn vị → Rà số dòng, cột và ngày thiếu.</li><li>Rà số dòng, cột và ngày thiếu → Cần bàn giao ở đâu?.</li><li>Cần bàn giao ở đâu? → Excel (.xml) tải file rồi mở bằng Excel (Tệp).</li><li>Cần bàn giao ở đâu? → Sheet có sẵn sao chép và dán vào ô A1 (Clipboard).</li><li>Cần bàn giao ở đâu? → Sheet mới đăng nhập Google / cấp quyền (Google Drive).</li><li>Sheet mới đăng nhập Google / cấp quyền → Có liên kết Sheet?.</li><li>Có liên kết Sheet? → Mở Google Sheet đã tạo (Có).</li><li>Có liên kết Sheet? → Kiểm tra cấu hình Google hoặc dùng bản sao chép / XML (Lỗi).</li><li>Excel (.xml) tải file rồi mở bằng Excel → Đối chiếu số và ghi rõ phạm vi.</li><li>Sheet có sẵn sao chép và dán vào ô A1 → Đối chiếu số và ghi rõ phạm vi.</li><li>Mở Google Sheet đã tạo → Đối chiếu số và ghi rõ phạm vi.</li></ul></details>
+<p>Với file Excel, giữ phần mở rộng XML của bản xuất. Với Sheets, có thể sao chép vào bảng có sẵn hoặc tạo file mới khi cấu hình Google cho phép. Ghi kèm app, kỳ, đơn vị và thời điểm quan sát. Đối chiếu ít nhất một dòng và tổng trước khi bàn giao; khi có ngày thiếu, ghi rõ độ phủ. <a href="user-guide.html#bao-cao">Thao tác xuất báo cáo</a>.</p>
+</article><article id="pham-vi"><h2>Phạm vi kiểm tra</h2>
+<p>Sơ đồ mô tả web PandaWind MktPro tại commit <strong>0bb3505</strong>, ngày <strong>30/11/2026</strong>. Đã đối chiếu điều hướng, API và xử lý nền, chạy bộ kiểm thử marketing và đăng nhập cục bộ trên Chromium với PostgreSQL thử nghiệm. Các nhánh chạy quảng cáo thật và tạo Google Sheet phụ thuộc cấu hình môi trường. Kịch bản QA dùng dữ liệu mẫu và phản hồi provider giả lập.</p>
+<p><a href="user-guide.html#nguon">Nguồn giao diện và nghiệp vụ, bộ dữ liệu QA, kịch bản kiểm tra</a>.</p>
+</article></main></div><footer><a href="user-guide.html">Mở hướng dẫn thao tác ↗</a></footer><dialog aria-label="Hình minh họa phóng to"><button class="screenAction">Đóng</button><img alt=""></dialog><script>
+const modal=document.querySelector('dialog');
+document.querySelectorAll('.pic').forEach(b=>b.addEventListener('click',()=>{const im=b.querySelector('img');const view=modal.querySelector('img');view.src=im.src;view.alt=im.alt;modal.showModal();}));
+modal.querySelector('button').onclick=()=>modal.close();
+document.querySelector('[data-print]').onclick=()=>window.print();
+if(matchMedia('(max-width:800px)').matches)document.querySelector('.toc details').open=false;
+</script></body></html>
