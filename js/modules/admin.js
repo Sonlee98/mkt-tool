@@ -71,43 +71,15 @@ const AdminModule = {
                 </div>
             </div>
 
-            <!-- Team Members -->
-            <div class="data-table-container">
-                <div style="padding: 14px 18px; border-bottom: 1px solid var(--border-color); font-weight: 700;">
-                    Thành Viên Đội Ngũ Tăng Trưởng (Growth & Marketing Team)
-                </div>
-                <div class="table-responsive">
-                    <table class="pandawind-table">
-                        <thead>
-                            <tr>
-                                <th>Họ và Tên</th>
-                                <th>Email</th>
-                                <th>Vai Trò (Role)</th>
-                                <th>Bộ Phận</th>
-                                <th>Trạng Thái</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${admin.teamMembers.map(u => `
-                                <tr>
-                                    <td>
-                                        <div style="display: flex; align-items: center; gap: 8px;">
-                                            <div style="width: 26px; height: 26px; border-radius: 50%; background: #3b82f6; color: white; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700;">
-                                                ${u.name.charAt(0)}
-                                            </div>
-                                            <strong>${u.name}</strong>
-                                        </div>
-                                    </td>
-                                    <td>${u.email}</td>
-                                    <td><span class="badge badge-info">${u.role}</span></td>
-                                    <td>${u.department}</td>
-                                    <td><span class="badge badge-success">Active</span></td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <section class="data-table-container" id="adminTeam"><h2>Thành viên và phân quyền</h2>
+                <div data-members>Đang tải…</div><button class="btn btn-outline btn-sm" data-add>Thêm thành viên</button>
+                <form data-editor hidden><label>Họ tên <input required name="name"></label>
+                <label>Tên đăng nhập <input required name="username" minlength="3" maxlength="64" autocapitalize="none" title="3–64 ký tự chữ thường, số, dấu chấm, gạch ngang hoặc gạch dưới"></label>
+                <label>Mật khẩu <input type="password" name="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Ít nhất 12 ký tự"></label><label>Quyền <select name="accessRole">
+                <option>viewer</option><option>analyst</option><option>operator</option><option>admin</option></select></label>
+                <label><input name="enabled" type="checkbox" checked>Hoạt động</label>
+                <button class="btn btn-primary btn-sm">Lưu thành viên</button><button type="button" data-cancel>Hủy</button></form>
+                <p role="status"></p><output data-key></output></section>
 
             <!-- Audit / Telemetry Logs -->
             <div class="data-table-container">
@@ -157,7 +129,7 @@ const AdminModule = {
                             <div class="form-row-2">
                                 <div class="form-group">
                                     <label class="form-label required">Tên Tài Khoản</label>
-                                    <input type="text" class="form-input" id="accNameInput" required placeholder="e.g. BM_PandaWind_Europe_01">
+                                    <input type="text" class="form-input" id="accNameInput" required placeholder="e.g. BM_Europe_01">
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Tiền tệ & Số dư (USD)</label>
@@ -231,7 +203,6 @@ const AdminModule = {
             maxCampaignDailyBudgetUsd: 2000,
             maxBatchDailyBudgetUsd: 10000
         };
-        const currentAdminKey = typeof localStorage !== 'undefined' ? (localStorage.getItem('pandawind_admin_key') || '') : '';
         return `
             <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12px;">
@@ -240,13 +211,10 @@ const AdminModule = {
                     <span class="badge ${s.webhookSecretConfigured ? 'badge-success' : 'badge-warning'}">
                         🔑 Webhook Auth: ${s.webhookSecretConfigured ? `Active (${this.escapeHtml(s.webhookSecretPreview || 'configured')})` : 'Chưa đặt SECRET'}
                     </span>
-                    ${s.adminKeyRequired ? `<span class="badge badge-warning">🔐 Admin Key Bắt Buộc</span>` : `<span class="badge badge-neutral">Local Dev Admin Mode</span>`}
                 </div>
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
                     <input type="password" class="form-input" id="adminWebhookSecretInput" placeholder="Đặt WEBHOOK_SECRET..." style="width:170px; height:30px; font-size:12px;">
                     <button class="btn btn-outline btn-sm" onclick="AdminModule.saveWebhookSecret()">Lưu Webhook Secret</button>
-                    <input type="password" class="form-input" id="adminSessionKeyInput" value="${this.escapeHtml(currentAdminKey)}" placeholder="x-admin-key (nếu bật)" style="width:150px; height:30px; font-size:12px;">
-                    <button class="btn btn-outline btn-sm" onclick="AdminModule.saveSessionAdminKey()">Gắn Session Key</button>
                 </div>
             </div>
         `;
@@ -269,7 +237,7 @@ const AdminModule = {
                 <td>
                     ${acc.hasToken
                         ? `<span class="badge badge-success" title="${this.escapeHtml(acc.tokenPreview || '')}">● Live API Token</span>`
-                        : `<span class="badge badge-info">● Server Sandbox</span>`}
+                        : `<span class="badge badge-info">Chưa kết nối</span>`}
                 </td>
                 <td style="color: var(--text-tertiary);">${acc.lastSync || '-'}</td>
                 <td>
@@ -301,6 +269,7 @@ const AdminModule = {
 
     async loadData() {
         if (!window.PandaWindApi) return;
+        void this.loadTeam();
         try {
             const [accRes, telRes, secRes] = await Promise.all([
                 window.PandaWindApi.getAdAccounts(),
@@ -329,6 +298,51 @@ const AdminModule = {
         }
     },
 
+    async loadTeam() {
+        const root=document.getElementById('adminTeam');
+        if(!root) return;
+        const list=root.querySelector('[data-members]'), form=root.querySelector('form'), message=root.querySelector('[role=status]');
+        root.querySelector('[data-key]').replaceChildren();
+        root.querySelector('[data-add]').disabled=true;
+        try {
+            const {items}=await PandaWindApi.request('/api/v1/admin/team');
+            list.innerHTML=LiveReports.table(['Họ tên','Tên đăng nhập','Quyền','Trạng thái'],items.map(m=>[m.name,m.username,m.accessRole,m.enabled?'Hoạt động':'Đã khóa']));
+            function edit(member){
+                form.reset(); form.dataset.id=member?.id || '';
+                for(const key of ['name','username','accessRole']) form.elements[key].value=member?.[key] || (key==='accessRole'?'viewer':'');
+                form.elements.password.required=!member;
+                form.elements.password.placeholder=member?'Để trống để giữ mật khẩu':'Ít nhất 12 ký tự';
+                form.elements.enabled.checked=member?.enabled ?? true; form.hidden=false;
+            }
+            root.querySelector('[data-add]').disabled=false;
+            root.querySelector('[data-add]').onclick=()=>edit(null);
+            root.querySelector('[data-cancel]').onclick=()=>{form.hidden=true;};
+            list.querySelectorAll('tbody tr').forEach((row,i)=>{
+                const member=items[i], cell=row.insertCell(), button=document.createElement('button');
+                button.textContent='Sửa';button.onclick=()=>edit(member);cell.append(button);
+                if(member.enabled){
+                    const key=document.createElement('button');key.textContent=member.hasKey?'Đổi khóa':'Cấp khóa';cell.append(key);
+                    key.onclick=async()=>{
+                        try {
+                            const res=await PandaWindApi.request('/api/v1/admin/team/'+encodeURIComponent(member.id)+'/key',{method:'POST'});
+                            const field=document.createElement('input');field.readOnly=true;field.value=res.key;
+                            root.querySelector('[data-key]').replaceChildren('Sao chép khóa cho '+member.name+' (chỉ hiện lần này) ',field);
+                            key.textContent='Đổi khóa';field.select();
+                        } catch(e){message.textContent=e.message;}
+                    };
+                }
+            });
+            form.onsubmit=async event=>{
+                event.preventDefault();
+                const id=form.dataset.id, payload=Object.fromEntries(new FormData(form));payload.enabled=form.elements.enabled.checked;
+                try{
+                    await PandaWindApi.request('/api/v1/admin/team'+(id?'/'+encodeURIComponent(id):''),{method:id?'PUT':'POST',body:JSON.stringify(payload)});
+                    form.hidden=true;message.textContent='Đã lưu thành viên.';await this.loadTeam();
+                }catch(e){message.textContent=e.message;}
+            };
+        }catch(e){list.textContent=e.message;form.hidden=true;}
+    },
+
     async saveWebhookSecret() {
         const val = document.getElementById('adminWebhookSecretInput')?.value.trim() || '';
         try {
@@ -340,17 +354,11 @@ const AdminModule = {
         }
     },
 
-    async saveSessionAdminKey() {
-        const key = document.getElementById('adminSessionKeyInput')?.value.trim() || '';
-        window.PandaWindApi.setAdminKey(key);
-        App.showToast(key ? '🔐 Đã gắn x-admin-key cho phiên làm việc!' : 'Đã xóa x-admin-key khỏi trình duyệt.', 'info');
-        await this.loadData();
-    },
-
     async syncAccount(accountId) {
         App.showToast(`Đang đồng bộ tài khoản ${accountId}...`, 'info');
         try {
             const res = await window.PandaWindApi.syncAdAccount(accountId);
+            if (res.mode === 'skipped') { App.showToast('Chưa có kết nối để đồng bộ.', 'info'); return; }
             App.showToast(
                 `Đồng bộ thành công (${res.mode === 'live_api' ? 'Live API' : 'Server Sandbox'}): +${Math.round(res.spendDeltaTotal).toLocaleString('vi-VN')} đ!`,
                 'success'
@@ -383,7 +391,7 @@ const AdminModule = {
             if (chEl) chEl.value = existingAcc.channel;
             if (nameEl) nameEl.value = existingAcc.name;
             if (curEl) curEl.value = existingAcc.currency || 'USD';
-            if (balEl) balEl.value = existingAcc.balanceUsd || 10000;
+            if (balEl) balEl.value = existingAcc.balanceUsd ?? 0;
             if (tokEl) tokEl.value = '';
             if (ggLoginEl) ggLoginEl.value = cfg.login_customer_id || '';
             if (ggYtEl) ggYtEl.value = cfg.youtube_channel_id || '';
@@ -410,7 +418,7 @@ const AdminModule = {
 
     editAccount(accountId) {
         const acc = (this.accountsCache || []).find(a => a.id === accountId);
-        this.openAccountModal(acc || { id: accountId, channel: 'Facebook', name: accountId, balanceUsd: 10000 });
+        this.openAccountModal(acc || { id: accountId, channel: 'Facebook', name: accountId, balanceUsd: 0 });
     },
 
     closeAccountModal() {

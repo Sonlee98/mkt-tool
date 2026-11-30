@@ -1,5 +1,5 @@
 /**
- * PandaWind MktPro - Main Application Controller
+ * MktPro - Main Application Controller
  * Handles routing, themes, currency, product switcher, search, notifications, and toasts
  */
 
@@ -46,6 +46,7 @@ const App = {
 
             // Render Notifications List
             this.renderNotifications();
+            this.refreshProducts().catch(() => {});
 
             // Initialize Realtime Sync Engine if available
             if (window.RealtimeEngine && typeof window.RealtimeEngine.init === 'function') {
@@ -54,7 +55,7 @@ const App = {
 
             // Initial route render
             this.renderRoute();
-            console.log("PandaWind MktPro initialized successfully.");
+            console.log("MktPro initialized successfully.");
         } catch (err) {
             console.error("Initialization error:", err);
             const container = document.getElementById('mainContentArea');
@@ -64,9 +65,29 @@ const App = {
         }
     },
 
+    async refreshProducts() {
+        const options = await PandaWindApi.request('/api/v1/reports/options');
+        PANDAWIND_DATA.products = options.products;
+        const menu = document.getElementById('productOptions');
+        if (menu) menu.replaceChildren(...[{id:'All', name:'Tất cả sản phẩm'}, ...options.products].map(product => {
+            const button = document.createElement('button');
+            button.className = 'btn btn-outline btn-sm';
+            button.textContent = product.id === 'All' ? product.name : product.id + ' · ' + product.name;
+            button.onclick = () => this.selectProduct(product.id);
+            return button;
+        }));
+        return options.products;
+    },
+
+    productOptions(selected) {
+        const escape = value => TacticsModule.escapeHtml(value);
+        return PANDAWIND_DATA.products.map(p => `<option value="${escape(p.id)}" ${p.id === selected ? 'selected' : ''}>${escape(p.id)} · ${escape(p.name)}</option>`).join('');
+    },
+
     renderNotifications() {
         const list = document.getElementById('notificationsPopoverList');
         if (!list || !window.PANDAWIND_DATA || !window.PANDAWIND_DATA.notifications) return;
+        if (!PANDAWIND_DATA.notifications.length) { list.textContent = 'Chưa có thông báo.'; return; }
         list.innerHTML = window.PANDAWIND_DATA.notifications.map(n => `
             <div style="padding: 12px 14px; border-bottom: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 4px; font-size: 12px; cursor: pointer;" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -111,24 +132,14 @@ const App = {
         const route = this.state.currentRoute;
 
         try {
+            if (LiveReports.titles[route]) {
+                container.innerHTML = LiveReports.render(route);
+                this.updateBreadcrumb();
+                return;
+            }
             switch (route) {
                 case 'intraday':
                     html = window.IntradayModule.render();
-                    break;
-                case 'cutoff':
-                    html = window.CutoffModule.render();
-                    break;
-                case 'cohort':
-                    html = window.CohortModule.render();
-                    break;
-                case 'channel':
-                    html = window.ChannelModule.render();
-                    break;
-                case 'product-metrics':
-                    html = window.ProductMetricsModule.render();
-                    break;
-                case 'compare-version':
-                    html = window.CompareVersionModule.render();
                     break;
                 case 'templates':
                     html = window.TemplatesModule.render();
@@ -141,12 +152,6 @@ const App = {
                     break;
                 case 'creatives':
                     html = window.CreativesModule.render();
-                    break;
-                case 'monetization':
-                    html = window.MonetizationModule.render();
-                    break;
-                case 'business':
-                    html = window.BusinessModule.render();
                     break;
                 case 'admin':
                     html = window.AdminModule.render();
@@ -166,18 +171,6 @@ const App = {
                     switch (route) {
                         case 'intraday':
                             if (window.IntradayModule.initCharts) window.IntradayModule.initCharts();
-                            break;
-                        case 'cutoff':
-                            if (window.CutoffModule.initCharts) window.CutoffModule.initCharts();
-                            break;
-                        case 'channel':
-                            if (window.ChannelModule.initCharts) window.ChannelModule.initCharts();
-                            break;
-                        case 'product-metrics':
-                            if (window.ProductMetricsModule.initCharts) window.ProductMetricsModule.initCharts();
-                            break;
-                        case 'compare-version':
-                            if (window.CompareVersionModule.initCharts) window.CompareVersionModule.initCharts();
                             break;
                     }
                 } catch (cErr) {
@@ -217,10 +210,10 @@ const App = {
         const activeProd = window.PANDAWIND_DATA.products.find(p => p.id === window.PANDAWIND_DATA.config.activeProduct);
         const prodName = window.PANDAWIND_DATA.config.activeProduct === 'All'
             ? 'All Apps'
-            : (activeProd ? activeProd.code : 'AIP922');
+            : (activeProd ? activeProd.id : '—');
 
         breadcrumbEl.innerHTML = `
-            <span>PandaWind MktPro</span>
+            <span>MktPro</span>
             <span class="breadcrumb-separator">/</span>
             <span style="color: var(--primary); font-weight: 600;">${prodName}</span>
             <span class="breadcrumb-separator">/</span>
@@ -287,7 +280,7 @@ const App = {
             if (prodId === 'All') {
                 label.textContent = 'Tất cả sản phẩm (All)';
             } else if (prod) {
-                label.textContent = `${prod.code} - ${prod.name.split('-')[0].trim()}`;
+                label.textContent = `${prod.id} - ${prod.name.split('-')[0].trim()}`;
             }
         }
 
@@ -299,7 +292,7 @@ const App = {
         }
 
         this.closeProductDropdown();
-        const displayName = prodId === 'All' ? 'Tất cả sản phẩm' : (prod ? `${prod.code} (${prod.name})` : prodId);
+        const displayName = prodId === 'All' ? 'Tất cả sản phẩm' : (prod ? `${prod.id} (${prod.name})` : prodId);
         App.showToast(`Đã chuyển sang sản phẩm: ${displayName}`, 'success');
         this.renderRoute();
     },
@@ -349,11 +342,11 @@ const App = {
             { title: 'Cohort Report', desc: 'Heatmap LTV và ROAS D0 đến D90', route: 'cohort', icon: '🧬' },
             { title: 'Channel Report', desc: 'Hiệu suất Facebook, TikTok, Google Ads', route: 'channel', icon: '🌐' },
             { title: 'Product Metrics Overview', desc: 'Chỉ số hệ quả & Chỉ số hữu ích DAU, Retention', route: 'product-metrics', icon: '📱' },
-            { title: 'Compare App Version', desc: 'So sánh A/B phiên bản 3.3.0 vs 3.5.0', route: 'compare-version', icon: '⚖️' },
+            { title: 'Compare App Version', desc: 'So sánh A/B hai phiên bản', route: 'compare-version', icon: '⚖️' },
             { title: 'Template Management', desc: 'Application, Campaign, Ads, Page templates', route: 'templates', icon: '📋' },
-            { title: 'Tactic Management', desc: '213 bộ quy tắc tự động hóa tối ưu giá thầu', route: 'tactics', icon: '🧠' },
-            { title: 'Package Management', desc: '3,349 gói tạo chiến dịch trọn gói tự động', route: 'packages', icon: '📦' },
-            { title: 'Creative Hub', desc: '32,173 video/ảnh quảng cáo, kiểm duyệt AI TikTok & Meta', route: 'creatives', icon: '🎬' },
+            { title: 'Tactic Management', desc: 'Bộ quy tắc tự động hóa tối ưu giá thầu', route: 'tactics', icon: '🧠' },
+            { title: 'Package Management', desc: 'Gói tạo chiến dịch trọn gói tự động', route: 'packages', icon: '📦' },
+            { title: 'Creative Hub', desc: 'Video/ảnh quảng cáo, kiểm duyệt AI TikTok & Meta', route: 'creatives', icon: '🎬' },
             { title: 'Monetization Report', desc: 'Doanh thu Ad Mediation vs In-App Purchases', route: 'monetization', icon: '💰' },
             { title: 'Business Report', desc: 'Báo cáo tài chính P&L tổng thể doanh nghiệp', route: 'business', icon: '🏢' },
             { title: 'Administration', desc: 'Tài khoản quảng cáo API & quản lý nhân sự', route: 'admin', icon: '⚙️' }

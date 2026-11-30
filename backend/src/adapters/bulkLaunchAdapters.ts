@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { CREATIVES_UPLOAD_DIR } from '../services/mediaProcessor.js';
 import { pool } from '../db/pool.js';
 import { config } from '../config.js';
+import { facebookCacheChannel } from '../services/batchPlanner.js';
 import type { BulkChannel, CreativeRow, CreativeGroupAllocation } from '../services/batchPlanner.js';
 import { decryptSecret } from '../utils/cryptoVault.js';
 import { hasAccountLiveCredentials, resolveGoogleBearerToken } from '../utils/googleOAuth.js';
@@ -11,6 +13,7 @@ export interface LaunchAccountInfo {
     name: string;
     channel: string;
     currency: string;
+    launchAttempt?: { jobId: string; generation: number };
     access_token: string | null;
     api_config: Record<string, unknown>;
 }
@@ -60,7 +63,7 @@ export interface LaunchPackageBundle {
 }
 
 export interface ResolvedMediaResult {
-    mediaByCreativeId: Map<string, { remoteMediaId: string; remoteAssetRn?: string; cacheHit: boolean }>;
+    mediaByCreativeId: Map<string, { remoteMediaId: string; mediaType?: 'VIDEO' | 'IMAGE'; remoteAssetRn?: string; cacheHit: boolean }>;
     cacheHits: number;
     uploadsPerformed: number;
 }
@@ -88,7 +91,7 @@ function getCleanGoogleCid(accountId: string): string {
     return accountId.replace(/^act_/, '').replace(/-/g, '').trim();
 }
 
-function buildGoogleHeaders(acc: LaunchAccountInfo, bearerToken: string): Record<string, string> {
+export function buildGoogleHeaders(acc: LaunchAccountInfo, bearerToken: string): Record<string, string> {
     const devToken = String(acc.api_config?.developer_token || config.googleAdsDeveloperToken || '').trim();
     const loginCid = acc.api_config?.login_customer_id
         ? String(acc.api_config.login_customer_id).replace(/-/g, '').trim()
@@ -126,8 +129,62 @@ async function checkMetaUsageAndBackoff(accountId: string, headers: Headers): Pr
     }
 }
 
+// A committed intent precedes each live create. An interrupted intent needs provider reconciliation.
+async function providerMutation(acc: LaunchAccountInfo, key: string, url: string, init: RequestInit): Promise<Response> {
+    const request = { ...init, signal: AbortSignal.timeout(60_000) };
+    const attempt = acc.launchAttempt;
+    if (!attempt) return fetch(url, request);
+
+    const args = [attempt.jobId, attempt.generation, key];
+    const owner = "id=$1 AND attempt_count=$2 AND status='RUNNING'";
+    const reserved = await pool.query(
+        `UPDATE campaign_launch_jobs SET provider_receipts = provider_receipts || jsonb_build_object($3::text, 'null'::jsonb)
+         WHERE ${owner} AND NOT (provider_receipts ? $3)`, args
+    );
+    const unknown = () => new BulkAdapterError(
+        `Đối soát kết quả thao tác ${key} với nền tảng trước khi tiếp tục.`, 'PROVIDER_OUTCOME_UNKNOWN', false
+    );
+    if (!reserved.rowCount) {
+        const cached = await pool.query(
+            `SELECT provider_receipts -> $3::text AS receipt FROM campaign_launch_jobs WHERE ${owner}`, args
+        );
+        if (!cached.rowCount) throw new Error('Launch job lease lost');
+        const receipt = cached.rows[0].receipt;
+        if (!receipt) throw unknown();
+        return Response.json(receipt);
+    }
+
+    let response: Response;
+    try {
+        response = await fetch(url, request);
+        if (response.ok) {
+            const body = await response.clone().json();
+            const saved = await pool.query(
+                `UPDATE campaign_launch_jobs SET provider_receipts = jsonb_set(provider_receipts, ARRAY[$3::text], $4::jsonb)
+                 WHERE ${owner}`, [...args, JSON.stringify(body)]
+            );
+            if (!saved.rowCount) throw unknown();
+        } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+            await pool.query(`UPDATE campaign_launch_jobs SET provider_receipts = provider_receipts - $3::text WHERE ${owner}`, args);
+        } else {
+            throw unknown();
+        }
+    } catch {
+        throw unknown();
+    }
+    return response;
+}
+
+function imageHash(receipt: Record<string, unknown>): string | null {
+    const images = receipt.images;
+    if (!images || typeof images !== 'object') return null;
+    const hash = Object.values(images)[0]?.hash;
+    return typeof hash === 'string' && hash.trim() ? hash : null;
+}
+
 async function graphFetch(
-    accountId: string,
+    acc: LaunchAccountInfo,
+    key: string,
     urlPath: string,
     token: string,
     body: Record<string, unknown> | FormData
@@ -136,13 +193,13 @@ async function graphFetch(
     const isForm = body instanceof FormData;
     const finalUrl = isForm ? `${url}${url.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}` : url;
 
-    const resp = await fetch(finalUrl, {
+    const resp = await providerMutation(acc, key, finalUrl, {
         method: 'POST',
         headers: isForm ? undefined : { 'Content-Type': 'application/json' },
         body: isForm ? body : JSON.stringify({ ...body, access_token: token })
     });
 
-    await checkMetaUsageAndBackoff(accountId, resp.headers);
+    await checkMetaUsageAndBackoff(acc.id, resp.headers);
 
     const json = await resp.json() as Record<string, unknown>;
     if (!resp.ok || json.error) {
@@ -155,6 +212,9 @@ async function graphFetch(
             retryable
         );
     }
+    if (urlPath.endsWith('/adimages') ? !imageHash(json) : urlPath.includes('/') && !json.id) {
+        throw new BulkAdapterError('Provider did not return a resource ID', 'PROVIDER_OUTCOME_UNKNOWN', false);
+    }
     return json;
 }
 
@@ -164,14 +224,18 @@ export async function resolveJobMedia(
     creatives: CreativeRow[]
 ): Promise<ResolvedMediaResult> {
     const isLive = isLiveModeAccount(acc);
-    const mediaByCreativeId = new Map<string, { remoteMediaId: string; remoteAssetRn?: string; cacheHit: boolean }>();
+    const mediaByCreativeId = new Map<string, { remoteMediaId: string; mediaType?: 'VIDEO' | 'IMAGE'; remoteAssetRn?: string; cacheHit: boolean }>();
     let cacheHits = 0;
     let uploadsPerformed = 0;
 
+    // Legacy cache entries may contain sandbox IDs. Live lookups use their own namespace.
+    const ytCacheChannel = isLive ? 'YouTubeLive' : 'YouTube';
+    const assetCacheChannel = isLive ? 'GoogleAssetLive' : 'GoogleAsset';
     const ytPoolScope = (acc.api_config?.youtube_channel_id as string) || 'yt_pandawind_uac_pool_01';
 
     for (const cr of creatives) {
         if (channel === 'Facebook') {
+            const fbCache = facebookCacheChannel(cr.media_type, isLive);
             const cacheScope = acc.id;
             const client = await pool.connect();
             try {
@@ -180,38 +244,44 @@ export async function resolveJobMedia(
 
                 const existing = await client.query<{ remote_media_id: string; status: string }>(
                     `SELECT remote_media_id, status FROM ad_account_media_cache
-                     WHERE channel = 'Facebook' AND scope_key = $1 AND creative_sha256 = $2`,
+                     WHERE channel = '${fbCache}' AND scope_key = $1 AND creative_sha256 = $2`,
                     [cacheScope, cr.sha256_hash]
                 );
 
                 if (existing.rows[0]?.status === 'READY' && existing.rows[0].remote_media_id) {
-                    mediaByCreativeId.set(cr.id, { remoteMediaId: existing.rows[0].remote_media_id, cacheHit: true });
+                    mediaByCreativeId.set(cr.id, { remoteMediaId: existing.rows[0].remote_media_id, mediaType: cr.media_type, cacheHit: true });
                     cacheHits++;
                     await client.query('COMMIT');
                     continue;
                 }
 
-                let fbVideoId: string;
+                let fbMediaId: string;
                 if (isLive) {
                     const token = decryptSecret(acc.access_token);
                     if (!token) {
                         throw new BulkAdapterError('Thiếu Meta Access Token cho tài khoản.', 'MISSING_TOKEN', false);
                     }
                     const publicBase = process.env.PUBLIC_MEDIA_BASE_URL?.trim();
-                    if (publicBase && cr.public_url) {
-                        const res = await graphFetch(acc.id, `${acc.id}/advideos`, token, {
+                    if (cr.media_type === 'IMAGE') {
+                        if (cr.storage_path.startsWith('seed://')) throw new BulkAdapterError('Thiếu file ảnh gốc.', 'MISSING_LOCAL_FILE', false);
+                        const image = await fs.readFile(path.join(CREATIVES_UPLOAD_DIR, path.basename(cr.storage_path)));
+                        const receipt = await graphFetch(acc, `media:${cr.id}`, `${acc.id}/adimages`, token, { bytes: image.toString('base64') });
+                        fbMediaId = imageHash(receipt)!;
+                    } else if (publicBase && cr.public_url && !cr.public_url.startsWith('/uploads/creatives/')) {
+                        // Local creative URLs require a session. Send their bytes in the multipart branch below.
+                        const res = await graphFetch(acc, `media:${cr.id}`, `${acc.id}/advideos`, token, {
                             name: cr.title,
                             file_url: `${publicBase.replace(/\/$/, '')}${cr.public_url}`
                         });
-                        fbVideoId = String(res.id);
+                        fbMediaId = String(res.id);
                     } else if (!cr.storage_path.startsWith('seed://')) {
-                        const diskPath = path.resolve(config.frontendDir, 'backend', cr.storage_path);
+                        const diskPath = path.join(CREATIVES_UPLOAD_DIR,path.basename(cr.storage_path));
                         const fileBuf = await fs.readFile(diskPath);
                         const fd = new FormData();
                         fd.append('title', cr.title);
                         fd.append('source', new Blob([fileBuf]), cr.file_name);
-                        const res = await graphFetch(acc.id, `${acc.id}/advideos`, token, fd);
-                        fbVideoId = String(res.id);
+                        const res = await graphFetch(acc, `media:${cr.id}`, `${acc.id}/advideos`, token, fd);
+                        fbMediaId = String(res.id);
                     } else {
                         throw new BulkAdapterError(
                             `Creative "${cr.title}" chưa có file MP4 thật trên ổ đĩa để đẩy lên Meta Live API.`,
@@ -221,19 +291,19 @@ export async function resolveJobMedia(
                     }
                 } else {
                     await sleep(120);
-                    fbVideoId = `fb_vid_${cr.sha256_hash.slice(0, 12)}`;
+                    fbMediaId = `fb_${cr.media_type === 'IMAGE' ? 'img' : 'vid'}_${cr.sha256_hash.slice(0, 12)}`;
                 }
 
                 await client.query(
                     `INSERT INTO ad_account_media_cache (channel, scope_key, creative_sha256, remote_media_id, status, updated_at)
-                     VALUES ('Facebook', $1, $2, $3, 'READY', NOW())
+                     VALUES ('${fbCache}', $1, $2, $3, 'READY', NOW())
                      ON CONFLICT (channel, scope_key, creative_sha256)
                      DO UPDATE SET remote_media_id = EXCLUDED.remote_media_id, status = 'READY', updated_at = NOW()`,
-                    [cacheScope, cr.sha256_hash, fbVideoId]
+                    [cacheScope, cr.sha256_hash, fbMediaId]
                 );
                 await client.query('COMMIT');
 
-                mediaByCreativeId.set(cr.id, { remoteMediaId: fbVideoId, cacheHit: false });
+                mediaByCreativeId.set(cr.id, { remoteMediaId: fbMediaId, mediaType: cr.media_type, cacheHit: false });
                 uploadsPerformed++;
             } catch (err) {
                 await client.query('ROLLBACK');
@@ -248,13 +318,13 @@ export async function resolveJobMedia(
                 await client.query('BEGIN');
                 await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`Google|${acc.id}|${cr.sha256_hash}`]);
 
-                let youtubeVideoId = cr.youtube_video_id || null;
+                let youtubeVideoId = isLive && cr.youtube_video_id?.startsWith('yt_seed_') ? null : cr.youtube_video_id || null;
                 let wasCacheHit = Boolean(youtubeVideoId);
 
                 if (!youtubeVideoId) {
                     const ytCache = await client.query<{ remote_media_id: string; status: string }>(
                         `SELECT remote_media_id, status FROM ad_account_media_cache
-                         WHERE channel = 'YouTube' AND scope_key = $1 AND creative_sha256 = $2`,
+                         WHERE channel = '${ytCacheChannel}' AND scope_key = $1 AND creative_sha256 = $2`,
                         [ytPoolScope, cr.sha256_hash]
                     );
                     if (ytCache.rows[0]?.status === 'READY' && ytCache.rows[0].remote_media_id) {
@@ -277,7 +347,7 @@ export async function resolveJobMedia(
 
                 await client.query(
                     `INSERT INTO ad_account_media_cache (channel, scope_key, creative_sha256, remote_media_id, status, updated_at)
-                     VALUES ('YouTube', $1, $2, $3, 'READY', NOW())
+                     VALUES ('${ytCacheChannel}', $1, $2, $3, 'READY', NOW())
                      ON CONFLICT (channel, scope_key, creative_sha256)
                      DO UPDATE SET remote_media_id = EXCLUDED.remote_media_id, status = 'READY', updated_at = NOW()`,
                     [ytPoolScope, cr.sha256_hash, youtubeVideoId]
@@ -286,7 +356,7 @@ export async function resolveJobMedia(
                 // Tier 2: Google Ads Asset
                 const assetCache = await client.query<{ remote_asset_rn: string; status: string }>(
                     `SELECT remote_asset_rn, status FROM ad_account_media_cache
-                     WHERE channel = 'GoogleAsset' AND scope_key = $1 AND creative_sha256 = $2`,
+                     WHERE channel = '${assetCacheChannel}' AND scope_key = $1 AND creative_sha256 = $2`,
                     [acc.id, cr.sha256_hash]
                 );
 
@@ -295,7 +365,7 @@ export async function resolveJobMedia(
                     const cleanCid = getCleanGoogleCid(acc.id);
                     if (isLive) {
                         const bearerToken = await resolveGoogleBearerToken(acc);
-                        const resp = await fetch(`https://googleads.googleapis.com/v18/customers/${cleanCid}/assets:mutate`, {
+                        const resp = await providerMutation(acc, `media:${cr.id}`, `https://googleads.googleapis.com/v18/customers/${cleanCid}/assets:mutate`, {
                             method: 'POST',
                             headers: buildGoogleHeaders(acc, bearerToken),
                             body: JSON.stringify({
@@ -320,7 +390,7 @@ export async function resolveJobMedia(
 
                     await client.query(
                         `INSERT INTO ad_account_media_cache (channel, scope_key, creative_sha256, remote_media_id, remote_asset_rn, status, updated_at)
-                         VALUES ('GoogleAsset', $1, $2, $3, $4, 'READY', NOW())
+                         VALUES ('${assetCacheChannel}', $1, $2, $3, $4, 'READY', NOW())
                          ON CONFLICT (channel, scope_key, creative_sha256)
                          DO UPDATE SET remote_asset_rn = EXCLUDED.remote_asset_rn, status = 'READY', updated_at = NOW()`,
                         [acc.id, cr.sha256_hash, youtubeVideoId, assetRn]
@@ -363,10 +433,13 @@ export async function createPausedCampaignStep(
         }
         const isUsdAcc = acc.currency.toUpperCase() === 'USD';
         const budgetInAccUnit = isUsdAcc
-            ? Math.max(100, Math.round((dailyBudgetVnd / exchangeRate) * 100))
-            : Math.max(25000, Math.round(dailyBudgetVnd));
+            ? Math.round((dailyBudgetVnd / exchangeRate) * 100)
+            : Math.round(dailyBudgetVnd);
+        if (budgetInAccUnit < (isUsdAcc ? 100 : 25000)) {
+            throw new BulkAdapterError('Approved budget is below the campaign minimum', 'BUDGET_TOO_LOW', false);
+        }
 
-        const res = await graphFetch(acc.id, `${acc.id}/campaigns`, token, {
+        const res = await graphFetch(acc, 'campaign', `${acc.id}/campaigns`, token, {
             name: campaignName,
             objective: 'OUTCOME_APP_PROMOTION',
             buying_type: 'AUCTION',
@@ -399,7 +472,7 @@ export async function createPausedCampaignStep(
             : Math.round(dailyBudgetVnd * 1_000_000)
     );
 
-    const mutateResp = await fetch(`https://googleads.googleapis.com/v18/customers/${cleanCid}/googleAds:mutate`, {
+    const mutateResp = await providerMutation(acc, 'campaign', `https://googleads.googleapis.com/v18/customers/${cleanCid}/googleAds:mutate`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -421,6 +494,8 @@ export async function createPausedCampaignStep(
                             name: campaignName,
                             status: 'PAUSED',
                             advertisingChannelType: 'MULTI_CHANNEL',
+                            ...(bundle.campaignTemplate.platform_extras?.startTime ? { startDate: String(bundle.campaignTemplate.platform_extras.startTime).slice(0,10) } : {}),
+                            ...(bundle.campaignTemplate.platform_extras?.endTime ? { endDate: String(bundle.campaignTemplate.platform_extras.endTime).slice(0,10) } : {}),
                             advertisingChannelSubType: 'APP_CAMPAIGN',
                             campaignBudget: `customers/${cleanCid}/campaignBudgets/-1`,
                             biddingStrategyType: bundle.campaignTemplate.roas_goal ? 'TARGET_ROAS' : 'TARGET_CPA',
@@ -453,6 +528,25 @@ export async function createPausedCampaignStep(
     return { platformCampaignId: campRn.split('/').pop() || campRn, platformBudgetRn: budgetRn };
 }
 
+async function metaLocales(token:string,codes:string[]) {
+    const ids=new Set<number>();
+    const names=new Intl.DisplayNames(['en'],{type:'language'});
+    for(const raw of codes){
+        if(/^\d+$/.test(raw)){ids.add(Number(raw));continue;}
+        let name=raw;
+        if(/^[a-z]{2,3}$/i.test(raw)) name=names.of(raw) || raw;
+        const url=new URL('https://graph.facebook.com/v21.0/search');
+        url.search=new URLSearchParams({type:'adlocale',q:name,locale:'en_US'}).toString();
+        const response=await fetch(url,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
+        if(!response.ok) throw new BulkAdapterError('Không đọc được Meta locale cho '+raw,'META_LOCALE_LOOKUP',response.status===429 || response.status>=500);
+        const data=(await response.json()).data as {key:string|number;name:string}[]|undefined;
+        const matches=data?.filter(v=>[name.toLowerCase(),name.toLowerCase()+' (all)'].includes(v.name.toLowerCase())) || [];
+        if(matches.length!==1 || !Number.isSafeInteger(Number(matches[0].key))) throw new BulkAdapterError('Cần Meta locale ID rõ ràng cho '+raw,'META_LOCALE_UNKNOWN',false);
+        ids.add(Number(matches[0].key));
+    }
+    return [...ids];
+}
+
 export async function createAdGroupsStep(
     acc: LaunchAccountInfo,
     bundle: LaunchPackageBundle,
@@ -463,6 +557,7 @@ export async function createAdGroupsStep(
 ): Promise<string[]> {
     const isLive = isLiveModeAccount(acc);
     const groupIds = [...existingGroupIds];
+    let locales:number[]|undefined;
 
     for (let i = groupIds.length; i < allocations.length; i++) {
         const grp = allocations[i];
@@ -477,13 +572,14 @@ export async function createAdGroupsStep(
             if (!token) {
                 throw new BulkAdapterError('Thiếu Meta Access Token cho tài khoản.', 'MISSING_TOKEN', false);
             }
-            const countries = bundle.campaignTemplate.is_worldwide || bundle.campaignTemplate.country_codes.length === 0
-                ? ['US', 'CA', 'AU', 'GB', 'IN']
-                : bundle.campaignTemplate.country_codes;
+            locales ??= await metaLocales(token,bundle.campaignTemplate.language_codes || []);
+            const geo = bundle.campaignTemplate.is_worldwide ? { country_groups:['worldwide'] } : { countries:bundle.campaignTemplate.country_codes };
 
-            const res = await graphFetch(acc.id, `${acc.id}/adsets`, token, {
+            const res = await graphFetch(acc, `group:${i}`, `${acc.id}/adsets`, token, {
                 name: `${campaignName}_AdSet_${grp.groupIndex}`,
                 campaign_id: platformCampaignId,
+                ...(bundle.campaignTemplate.platform_extras?.startTime ? { start_time: bundle.campaignTemplate.platform_extras.startTime } : {}),
+                ...(bundle.campaignTemplate.platform_extras?.endTime ? { end_time: bundle.campaignTemplate.platform_extras.endTime } : {}),
                 status: 'ACTIVE',
                 billing_event: 'IMPRESSIONS',
                 optimization_goal: bundle.campaignTemplate.performance_goal === 'MAXIMIZE_INSTALLS' ? 'APP_INSTALLS' : 'VALUE',
@@ -493,19 +589,20 @@ export async function createAdGroupsStep(
                     custom_event_type: bundle.campaignTemplate.convert_event || 'AD_IMPRESSION'
                 },
                 targeting: {
-                    geo_locations: { countries },
+                    geo_locations: geo,
+                    ...(locales.length?{locales}:{}),
                     user_os: ['Android_ver_9.0_and_above']
                 },
                 attribution_spec: [
-                    { event_type: 'CLICK_THROUGH', window_days: 1 },
-                    { event_type: 'VIEW_THROUGH', window_days: 1 }
+                    { event_type: 'CLICK_THROUGH', window_days: bundle.campaignTemplate.attribution_window?.startsWith('7-day') ? 7 : 1 },
+                    ...((bundle.campaignTemplate.attribution_window || '').includes('view') ? [{ event_type: 'VIEW_THROUGH', window_days: 1 }] : [])
                 ]
             });
             groupIds.push(String(res.id));
         } else {
             const cleanCid = getCleanGoogleCid(acc.id);
             const bearerToken = await resolveGoogleBearerToken(acc);
-            const resp = await fetch(`https://googleads.googleapis.com/v18/customers/${cleanCid}/adGroups:mutate`, {
+            const resp = await providerMutation(acc, `group:${i}`, `https://googleads.googleapis.com/v18/customers/${cleanCid}/adGroups:mutate`, {
                 method: 'POST',
                 headers: buildGoogleHeaders(acc, bearerToken),
                 body: JSON.stringify({
@@ -563,28 +660,30 @@ export async function createAdsStep(
                 }
 
                 const media = mediaResult.mediaByCreativeId.get(crId);
+                if (!media?.remoteMediaId) throw new BulkAdapterError('Thiếu media cho creative.', 'MISSING_MEDIA', false);
+                const image = media.mediaType === 'IMAGE';
                 const copy = bundle.adTemplate.copy_payload || {};
-                const bodies = ((copy.primary_texts as string[]) || ['Download app now!']).map(text => ({ text }));
-                const titles = ((copy.headlines as string[]) || ['Try AI Video Maker']).map(text => ({ text }));
-                const descriptions = ((copy.descriptions as string[]) || ['5M+ creators']).map(text => ({ text }));
+                const bodies = ((copy.primary_texts as string[]) || []).map(text => ({ text }));
+                const titles = ((copy.headlines as string[]) || []).map(text => ({ text }));
+                const descriptions = ((copy.descriptions as string[]) || []).map(text => ({ text }));
 
-                const creativeRes = await graphFetch(acc.id, `${acc.id}/adcreatives`, fbToken!, {
+                const creativeRes = await graphFetch(acc, `creative:${totalExpectedIdx}`, `${acc.id}/adcreatives`, fbToken!, {
                     name: `${campaignName}_Cr_${totalExpectedIdx + 1}`,
                     object_story_spec: {
                         page_id: bundle.pageTemplate?.page_id
                     },
                     asset_feed_spec: {
-                        videos: [{ video_id: media?.remoteMediaId }],
+                        ...(image ? { images: [{ hash: media.remoteMediaId }] } : { videos: [{ video_id: media.remoteMediaId }] }),
                         bodies,
                         titles,
                         descriptions,
                         call_to_action_types: [bundle.adTemplate.cta_type || 'INSTALL_MOBILE_APP'],
-                        ad_formats: ['SINGLE_VIDEO'],
+                        ad_formats: [image ? 'SINGLE_IMAGE' : 'SINGLE_VIDEO'],
                         link_urls: [{ website_url: bundle.appTemplate.store_url }]
                     }
                 });
 
-                const adRes = await graphFetch(acc.id, `${acc.id}/ads`, fbToken!, {
+                const adRes = await graphFetch(acc, `ad:${totalExpectedIdx}`, `${acc.id}/ads`, fbToken!, {
                     name: `${campaignName}_Ad_${totalExpectedIdx + 1}`,
                     adset_id: adSetId,
                     creative: { creative_id: String(creativeRes.id) },
@@ -610,17 +709,15 @@ export async function createAdsStep(
         const cleanCid = getCleanGoogleCid(acc.id);
         const bearerToken = await resolveGoogleBearerToken(acc);
         const copyGroups = (bundle.adTemplate.copy_payload?.groups as Array<{ headlines: string[]; descriptions: string[] }>) || [];
-        const pickedCopy = copyGroups[gIdx % Math.max(1, copyGroups.length)] || {
-            headlines: ['AI Video Generator', 'Create Videos Fast'],
-            descriptions: ['Turn your photos into viral AI videos in seconds!']
-        };
+        const pickedCopy = copyGroups[gIdx % Math.max(1, copyGroups.length)];
+        if (!pickedCopy) throw new BulkAdapterError('Cần nội dung quảng cáo Google.', 'MISSING_COPY', false);
 
         const youtubeVideos = grp.creativeIds
             .map(cid => mediaResult.mediaByCreativeId.get(cid)?.remoteAssetRn)
             .filter(Boolean)
             .map(asset => ({ asset }));
 
-        const resp = await fetch(`https://googleads.googleapis.com/v18/customers/${cleanCid}/adGroupAds:mutate`, {
+        const resp = await providerMutation(acc, `ad:${gIdx}`, `https://googleads.googleapis.com/v18/customers/${cleanCid}/adGroupAds:mutate`, {
             method: 'POST',
             headers: buildGoogleHeaders(acc, bearerToken),
             body: JSON.stringify({
@@ -656,7 +753,7 @@ async function setGoogleCampaignStatus(
 ): Promise<void> {
     const cleanCid = getCleanGoogleCid(acc.id);
     const bearerToken = await resolveGoogleBearerToken(acc);
-    const resp = await fetch(`https://googleads.googleapis.com/v18/customers/${cleanCid}/campaigns:mutate`, {
+    const resp = await providerMutation(acc, 'activate', `https://googleads.googleapis.com/v18/customers/${cleanCid}/campaigns:mutate`, {
         method: 'POST',
         headers: buildGoogleHeaders(acc, bearerToken),
         body: JSON.stringify({
@@ -688,7 +785,7 @@ export async function activateCampaignStep(
     if (channel === 'Facebook') {
         const token = decryptSecret(acc.access_token);
         if (!token) throw new BulkAdapterError('Thiếu Meta Access Token cho tài khoản.', 'MISSING_TOKEN', false);
-        await graphFetch(acc.id, platformCampaignId, token, {
+        await graphFetch(acc, 'activate', platformCampaignId, token, {
             status: 'ACTIVE'
         });
         return;
@@ -716,7 +813,7 @@ export async function setPlatformCampaignStatus(
     if (channel === 'Facebook') {
         const token = decryptSecret(acc.access_token);
         if (!token) return { syncedLive: false };
-        await graphFetch(acc.id, externalCampaignId, token, {
+        await graphFetch(acc, 'status', externalCampaignId, token, {
             status: nextStatus === 'ON' ? 'ACTIVE' : 'PAUSED'
         });
         return { syncedLive: true };

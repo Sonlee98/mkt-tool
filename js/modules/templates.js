@@ -30,9 +30,12 @@ const TemplatesModule = {
                     <p>Thiết lập khuôn mẫu Application, Campaign (G × V), Ads (Facebook / Google UAC) và Fanpage tự động hóa</p>
                 </div>
                 <div class="page-actions">
-                    <button class="btn btn-outline btn-sm" onclick="App.showToast('Quy trình: App Template → Campaign Template (G × V) → Ads Template → Gom vào Package', 'info')">
-                        ❓ How to create?
-                    </button>
+                    <details><summary class="btn btn-outline btn-sm">How to create?</summary><ol>
+                        <li>Application: chọn sản phẩm, kênh và nhập app ID từ nền tảng quảng cáo.</li>
+                        <li>Campaign: đặt ngân sách, số ad group, mục tiêu, lịch và thị trường.</li>
+                        <li>Ads: chọn định dạng, CTA và thêm các phiên bản nội dung.</li>
+                        <li>Page: chọn Application và nhập Facebook Page ID. Trong Package chọn các template cùng kênh, tài khoản và tactic.</li>
+                    </ol></details>
                     <button class="btn btn-primary btn-sm" onclick="TemplatesModule.openCreateModal()">
                         + Create New ${this.getTabLabel()}
                     </button>
@@ -70,12 +73,10 @@ const TemplatesModule = {
                     </select>
                     <select class="filter-select" onchange="TemplatesModule.onFilterProduct(this.value)">
                         <option value="All" ${this.state.filterProduct === 'All' ? 'selected' : ''}>Product ID: Tất cả</option>
-                        <option value="AIP922" ${this.state.filterProduct === 'AIP922' ? 'selected' : ''}>AIP922 (Nexus)</option>
-                        <option value="AIP886" ${this.state.filterProduct === 'AIP886' ? 'selected' : ''}>AIP886 (Framly)</option>
-                        <option value="AIP919" ${this.state.filterProduct === 'AIP919' ? 'selected' : ''}>AIP919 (GeniAI)</option>
-                        <option value="AAP885" ${this.state.filterProduct === 'AAP885' ? 'selected' : ''}>AAP885 (CloutDrama)</option>
-                        <option value="AAP858" ${this.state.filterProduct === 'AAP858' ? 'selected' : ''}>AAP858 (AI Couple)</option>
+                        ${App.productOptions(this.state.filterProduct)}
                     </select>
+                    ${this.state.activeTab==='page'?`<label>App template <select id="pageTemplateFilter" onchange="TemplatesModule.state.filterApp=this.value;TemplatesModule.refreshDom()"><option value="">Tất cả</option>
+                        ${(tmpl.applications||[]).filter(a=>a.channel==='Facebook').map(a=>`<option value="${this.escapeHtml(a.id)}" ${this.state.filterApp===a.id?'selected':''}>${this.escapeHtml(a.name)}</option>`).join('')}</select></label>`:''}
                 </div>
                 <div class="filter-group-right">
                     <button class="btn btn-outline btn-sm" onclick="TemplatesModule.loadData(true)">↻ Làm mới</button>
@@ -116,8 +117,14 @@ const TemplatesModule = {
 
     refreshDom() {
         const tmpl = this.getDataset();
+        const appFilter=document.getElementById('pageTemplateFilter');
+        if(appFilter) {
+            appFilter.replaceChildren(new Option('Tất cả',''),...(tmpl.applications||[]).filter(a=>a.channel==='Facebook').map(a=>new Option(a.name,a.id)));
+            appFilter.value=this.state.filterApp || '';
+        }
         const wrap = document.getElementById('templatesTableContainer');
         if (wrap) wrap.innerHTML = this.renderActiveTabTable(tmpl);
+        ListPager.mount(wrap?.querySelector('table'),'templates-'+this.state.activeTab);
         const updateBadge = (id, len) => {
             const el = document.getElementById(id);
             if (el) el.textContent = String(len);
@@ -185,7 +192,7 @@ const TemplatesModule = {
                                 <td><span class="badge ${app.channel === 'Google Ads' ? 'badge-warning' : 'badge-info'}">${this.escapeHtml(app.channel)}</span></td>
                                 <td style="font-family: var(--font-mono);">${this.escapeHtml(app.appId)}</td>
                                 <td><span class="badge badge-neutral">${this.escapeHtml(app.productId)}</span></td>
-                                <td><span class="badge badge-success">✓ ${this.escapeHtml(app.linkStatus || 'Linked')}</span></td>
+                                <td>${/^https?:\/\//i.test(app.storeUrl || '') ? `<a target="_blank" rel="noopener noreferrer" href="${this.escapeHtml(app.storeUrl)}">Link App ↗</a>` : '—'}</td>
                                 <td>${this.escapeHtml(app.date || '-')}</td>
                                 <td>
                                     <button class="btn btn-outline btn-sm" onclick="TemplatesModule.cloneItem('application', '${this.escapeHtml(String(app.id))}')">Clone</button>
@@ -216,6 +223,7 @@ const TemplatesModule = {
                             <th>Budget</th>
                             <th>Batch Matrix (G × C)</th>
                             <th>Countries</th>
+                            <th>Language</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -230,11 +238,12 @@ const TemplatesModule = {
                                 <td style="font-weight: 700;">${this.escapeHtml(c.budget)}</td>
                                 <td><span class="badge badge-info">${c.adGroupVolume || 1} AdGrp × ${c.creativeVolume || 1} Video</span></td>
                                 <td style="font-size: 11px;">${c.isWorldwide ? 'Worldwide' : this.escapeHtml((c.countries || []).join(', ') || 'US')}</td>
+                                <td>${this.escapeHtml((c.languages || []).join(', ') || 'All')}</td>
                                 <td>
                                     <button class="btn btn-outline btn-sm" onclick="TemplatesModule.cloneItem('campaign', '${this.escapeHtml(String(c.id))}')">Clone</button>
                                 </td>
                             </tr>
-                        `).join('') || `<tr><td colspan="9" style="text-align:center; color:var(--text-tertiary);">Không có Campaign Template phù hợp.</td></tr>`}
+                        `).join('') || `<tr><td colspan="10" style="text-align:center; color:var(--text-tertiary);">Không có Campaign Template phù hợp.</td></tr>`}
                     </tbody>
                 </table>
             `;
@@ -254,8 +263,9 @@ const TemplatesModule = {
                             <th>Ads Template's Name</th>
                             <th>Channel</th>
                             <th>Format</th>
-                            <th>Primary Text / Copy Group</th>
+                            <th>Campaign Objective</th><th>Primary Text</th><th>Ad Content</th>
                             <th>Headline</th>
+                            <th>Description</th>
                             <th>Call To Action</th>
                             <th>Date</th>
                             <th>Actions</th>
@@ -267,15 +277,18 @@ const TemplatesModule = {
                                 <td><strong>${this.escapeHtml(ad.name)}</strong></td>
                                 <td><span class="badge ${ad.channel === 'Google Ads' ? 'badge-warning' : 'badge-info'}">${this.escapeHtml(ad.channel)}</span></td>
                                 <td><span class="badge badge-neutral">${this.escapeHtml(ad.format)}</span></td>
-                                <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${this.escapeHtml(ad.primaryText)}">${this.escapeHtml(ad.primaryText)}</td>
-                                <td style="font-weight: 600;">${this.escapeHtml(ad.headline)}</td>
+                                <td>${this.escapeHtml(ad.objective || 'App promotion')}</td>
+                                <td>${this.copyList(ad.copyPayload?.primary_texts,ad.primaryText)}</td>
+                                <td>${this.copyList(ad.copyPayload?.groups?.map((g,i)=>g.theme_name || ('Group '+(i+1))),'—')}</td>
+                                <td>${this.copyList(ad.copyPayload?.headlines || ad.copyPayload?.groups?.flatMap(g=>g.headlines || []),ad.headline)}</td>
+                                <td>${this.copyList(ad.copyPayload?.descriptions || ad.copyPayload?.groups?.flatMap(g=>g.descriptions || []),ad.description)}</td>
                                 <td><span class="badge badge-success">${this.escapeHtml(ad.cta || 'INSTALL_MOBILE_APP')}</span></td>
                                 <td>${this.escapeHtml(ad.date || '-')}</td>
                                 <td>
                                     <button class="btn btn-outline btn-sm" onclick="TemplatesModule.cloneItem('ads', '${this.escapeHtml(String(ad.id))}')">Clone</button>
                                 </td>
                             </tr>
-                        `).join('') || `<tr><td colspan="8" style="text-align:center; color:var(--text-tertiary);">Không có Ads Template phù hợp.</td></tr>`}
+                        `).join('') || `<tr><td colspan="11" style="text-align:center; color:var(--text-tertiary);">Không có Ads Template phù hợp.</td></tr>`}
                     </tbody>
                 </table>
             `;
@@ -283,10 +296,10 @@ const TemplatesModule = {
 
         if (this.state.activeTab === 'page') {
             const rows = this.filterItems(
-                tmpl.pages,
+                (tmpl.pages||[]).filter(p=>!this.state.filterApp || p.appTemplateId===this.state.filterApp),
                 p => `${p.name} ${p.pageId} ${p.appTemplate}`,
                 p => p.channel,
-                null
+                p => p.productId
             );
             return `
                 <table class="pandawind-table">
@@ -294,6 +307,7 @@ const TemplatesModule = {
                         <tr>
                             <th>Page Name</th>
                             <th>Page ID</th>
+                            <th>Product ID</th><th>Created</th><th>Updated</th>
                             <th>App Template Liên Kết</th>
                             <th>Channel</th>
                             <th>Status</th>
@@ -305,11 +319,15 @@ const TemplatesModule = {
                             <tr>
                                 <td><strong>${this.escapeHtml(p.name)}</strong></td>
                                 <td style="font-family: var(--font-mono);">${this.escapeHtml(p.pageId)}</td>
+                                <td>${this.escapeHtml(p.productId)}</td><td>${this.escapeHtml(p.date)}</td><td>${this.escapeHtml(p.updatedDate)}</td>
                                 <td><span class="badge badge-info">${this.escapeHtml(p.appTemplate)}</span></td>
                                 <td>${this.escapeHtml(p.channel)}</td>
                                 <td><span class="badge badge-success">● ${this.escapeHtml(p.status)}</span></td>
                                 <td>
-                                    <button class="btn btn-outline btn-sm" onclick="App.showToast('Page ID ${this.escapeHtml(p.pageId)} đã sẵn sàng cho Meta API', 'success')">Test Link</button>
+                                    <a href="https://www.facebook.com/${encodeURIComponent(p.pageId)}" target="_blank" rel="noopener noreferrer">Mở Page</a>
+                                    <button data-id="${this.escapeHtml(p.id)}" onclick="TemplatesModule.openPage(this.dataset.id)">Sửa</button>
+                                    <button data-id="${this.escapeHtml(p.id)}" onclick="TemplatesModule.openPage(this.dataset.id,true)">Copy</button>
+                                    <button data-id="${this.escapeHtml(p.id)}" onclick="TemplatesModule.removePage(this.dataset.id)">Xóa</button>
                                 </td>
                             </tr>
                         `).join('') || `<tr><td colspan="6" style="text-align:center; color:var(--text-tertiary);">Không có Page Template phù hợp.</td></tr>`}
@@ -341,6 +359,7 @@ const TemplatesModule = {
     },
 
     openCreateModal() {
+        this.state.pageEditId=null;
         this.state.modalOpen = true;
         this.state.modalChannel = 'Facebook';
         const modal = document.getElementById('templateModalBackdrop');
@@ -351,6 +370,20 @@ const TemplatesModule = {
         }
     },
 
+    openPage(id,copy=false) {
+        const page=this.getDataset().pages.find(p=>p.id===id);
+        if(!page) return;
+        this.openCreateModal();
+        this.state.pageEditId=copy?null:id;
+        document.getElementById('tmplPageName').value=page.name+(copy?'_Copy':'');
+        document.getElementById('tmplPageId').value=page.pageId;
+        document.getElementById('tmplPageApp').value=page.appTemplateId;
+    },
+    async removePage(id) {
+        if(!confirm('Xóa Page Template đã chọn?')) return;
+        try {await PandaWindApi.request('/api/v1/templates/page/'+encodeURIComponent(id),{method:'DELETE'});await this.loadData(true);}
+        catch(e){App.showToast(e.message,'danger');}
+    },
     closeModal() {
         this.state.modalOpen = false;
         const modal = document.getElementById('templateModalBackdrop');
@@ -371,6 +404,29 @@ const TemplatesModule = {
         el.style.color = len > maxLen ? '#ef4444' : 'var(--text-tertiary)';
     },
 
+    scheduleTime(id) {
+        const value = document.getElementById(id).value;
+        return value ? new Date(value).toISOString() : null;
+    },
+
+    copyList(list,fallback) {
+        if(!Array.isArray(list) || list.length<2) return this.escapeHtml(list?.[0] || fallback || '—');
+        return `<details><summary>${this.escapeHtml(list[0])} (+${list.length-1})</summary><ul>${list.slice(1).map(v=>'<li>'+this.escapeHtml(v)+'</li>').join('')}</ul></details>`;
+    },
+    copyValues(id) {
+        return Array.from(document.querySelectorAll('#'+id+', [data-copy-for="'+id+'"]'), el => el.value.trim()).filter(Boolean);
+    },
+
+    addCopy(button, id) {
+        const input = document.getElementById(id).cloneNode(false);
+        input.removeAttribute('id');
+        input.value = '';
+        input.dataset.copyFor = id;
+        input.setAttribute('aria-label', button.textContent.trim());
+        button.before(input);
+        input.focus();
+    },
+
     async cloneItem(type, id) {
         const tmpl = this.getDataset();
         let src = null;
@@ -380,7 +436,7 @@ const TemplatesModule = {
             if (src) payload = { name: `${src.name}_Copy`, channel: src.channel, productId: src.productId, platformAppId: src.appId, bundleId: src.bundleId || src.appId };
         } else if (type === 'campaign') {
             src = (tmpl.campaigns || []).find(x => String(x.id) === id);
-            if (src) payload = { name: `${src.name}_Copy`, channel: src.channel, buyingType: src.buyingType, objective: src.objective, performanceGoal: src.performanceGoal || src.goal, convertEvent: src.event, budgetAmount: src.budgetAmount || 250, budgetCurrency: src.budgetCurrency || 'USD', adGroupVolume: src.adGroupVolume || 1, creativeVolume: src.creativeVolume || 1, countryCodes: src.countries || ['US'], isWorldwide: Boolean(src.isWorldwide) };
+            if (src) payload = { name: `${src.name}_Copy`, channel: src.channel, buyingType: src.buyingType, objective: src.objective, performanceGoal: src.performanceGoal || src.goal, convertEvent: src.event, budgetAmount: src.budgetAmount || 250, budgetCurrency: src.budgetCurrency || 'USD', adGroupVolume: src.adGroupVolume || 1, creativeVolume: src.creativeVolume || 1, countryCodes: src.countries || [], languageCodes:src.languages || [], roasGoal:src.roasGoal, targetCpa:src.targetCpa, budgetLevel:src.budgetLevel, attributionWindow:src.attribution, isAiMedia:src.isAiMedia, platformExtras:src.platformExtras || {}, isWorldwide: Boolean(src.isWorldwide) };
         } else if (type === 'ads') {
             src = (tmpl.ads || []).find(x => String(x.id) === id);
             if (src) payload = { name: `${src.name}_Copy`, channel: src.channel, format: src.format, ctaType: src.ctaType || src.cta, copyPayload: src.copyPayload };
@@ -424,6 +480,13 @@ const TemplatesModule = {
                 creativeVolume: Number(document.getElementById('tmplCamCreatives')?.value || 1),
                 countries: document.getElementById('tmplCamCountries')?.value,
                 isWorldwide: Boolean(document.getElementById('tmplCamWorldwide')?.checked),
+                languageCodes: document.getElementById('tmplCamLanguages').value.split(',').map(v=>v.trim()).filter(Boolean),
+                attributionWindow: document.getElementById('tmplCamAttribution').value,
+                roasGoal: document.getElementById('tmplCamRoas').value || null,
+                platformExtras: {
+                    startTime: this.scheduleTime('tmplCamStart'),
+                    endTime: this.scheduleTime('tmplCamEnd')
+                },
                 isAiMedia: Boolean(document.getElementById('tmplCamAiMedia')?.checked)
             };
         } else if (tab === 'ads') {
@@ -455,9 +518,9 @@ const TemplatesModule = {
                     format: document.getElementById('tmplAdFormat')?.value,
                     ctaType: document.getElementById('tmplAdCta')?.value,
                     copyPayload: {
-                        primary_texts: [document.getElementById('tmplFbPrimary')?.value.trim()].filter(Boolean),
-                        headlines: [document.getElementById('tmplFbHeadline')?.value.trim()].filter(Boolean),
-                        descriptions: [document.getElementById('tmplFbDesc')?.value.trim()].filter(Boolean)
+                        primary_texts: this.copyValues('tmplFbPrimary'),
+                        headlines: this.copyValues('tmplFbHeadline'),
+                        descriptions: this.copyValues('tmplFbDesc')
                     }
                 };
             }
@@ -471,7 +534,8 @@ const TemplatesModule = {
 
         try {
             if (window.PandaWindApi) {
-                await window.PandaWindApi.createTemplate(tab, payload);
+                if(tab==='page' && this.state.pageEditId) await PandaWindApi.request('/api/v1/templates/page/'+encodeURIComponent(this.state.pageEditId),{method:'PATCH',body:JSON.stringify(payload)});
+                else await window.PandaWindApi.createTemplate(tab, payload);
                 App.showToast(`Đã lưu ${this.getTabLabel()} vào PostgreSQL thành công!`, 'success');
                 this.closeModal();
                 await this.loadData(true);
@@ -517,17 +581,13 @@ const TemplatesModule = {
                     <div class="form-group">
                         <label class="form-label required">Product ID</label>
                         <select class="form-select" id="tmplAppProduct">
-                            <option value="AIP922">AIP922 (Nexus AI Video)</option>
-                            <option value="AIP886">AIP886 (Framly AI)</option>
-                            <option value="AIP919">AIP919 (GeniAI)</option>
-                            <option value="AAP885">AAP885 (CloutDrama)</option>
-                            <option value="AAP858">AAP858 (AI Couple)</option>
+                            ${App.productOptions(this.state.filterProduct)}
                         </select>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Application Name</label>
-                    <input type="text" class="form-input" id="tmplAppName" placeholder="e.g. AIP922_Nexus_FB_Scale">
+                    <input type="text" class="form-input" id="tmplAppName" placeholder="Tên template">
                 </div>
                 <div class="form-row-2">
                     <div class="form-group">
@@ -536,7 +596,7 @@ const TemplatesModule = {
                     </div>
                     <div class="form-group">
                         <label class="form-label required">Store Bundle ID</label>
-                        <input type="text" class="form-input" id="tmplAppBundle" value="com.ai.aiimage.aivideogenerator">
+                        <input type="text" class="form-input" id="tmplAppBundle">
                     </div>
                 </div>
             `;
@@ -605,7 +665,7 @@ const TemplatesModule = {
                     </div>
                     <div class="form-group">
                         <label class="form-label required">Target Countries (ISO)</label>
-                        <input type="text" class="form-input" id="tmplCamCountries" value="US, CA, AU">
+                        <input type="text" class="form-input" id="tmplCamCountries">
                     </div>
                 </div>
                 <div class="form-row-2">
@@ -618,6 +678,13 @@ const TemplatesModule = {
                         <input type="number" class="form-input" id="tmplCamCreatives" min="1" max="${isGoogle ? 20 : 50}" value="${isGoogle ? 5 : 1}">
                     </div>
                 </div>
+                <details><summary>Show more settings</summary>
+                    <label>Language <input class="form-input" id="tmplCamLanguages" placeholder="en, vi"></label>
+                    <label>Attribution <select class="form-select" id="tmplCamAttribution"><option>1-day click</option><option>7-day click</option></select></label>
+                    <label>ROAS goal <input class="form-input" type="number" min="0" step="any" id="tmplCamRoas"></label>
+                    <label>Start date (giờ máy) <input class="form-input" type="datetime-local" id="tmplCamStart"></label>
+                    <label>End date (giờ máy) <input class="form-input" type="datetime-local" id="tmplCamEnd"></label>
+                </details>
                 <div style="display:flex; gap:18px; font-size:12.5px;">
                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
                         <input type="checkbox" id="tmplCamWorldwide"> Worldwide (All Countries)
@@ -650,11 +717,11 @@ const TemplatesModule = {
                         <div style="font-size:12px; font-weight:700; color:#f59e0b;">Google Ads UAC Copy Group (Headlines ≤ 30 ký tự, Descriptions ≤ 90 ký tự)</div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between;"><label class="form-label required">Headline #1</label><span id="cntH1" style="font-size:11px; color:var(--text-tertiary);">24/30</span></div>
-                            <input type="text" class="form-input" id="tmplGgH1" value="Make Photos Hug with AI" oninput="TemplatesModule.updateCharCounter(this, 'cntH1', 30)">
+                            <input type="text" class="form-input" id="tmplGgH1" oninput="TemplatesModule.updateCharCounter(this, 'cntH1', 30)">
                         </div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between;"><label class="form-label required">Headline #2</label><span id="cntH2" style="font-size:11px; color:var(--text-tertiary);">23/30</span></div>
-                            <input type="text" class="form-input" id="tmplGgH2" value="AI Video Generator Free" oninput="TemplatesModule.updateCharCounter(this, 'cntH2', 30)">
+                            <input type="text" class="form-input" id="tmplGgH2" oninput="TemplatesModule.updateCharCounter(this, 'cntH2', 30)">
                         </div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between;"><label class="form-label">Headline #3</label><span id="cntH3" style="font-size:11px; color:var(--text-tertiary);">0/30</span></div>
@@ -662,7 +729,7 @@ const TemplatesModule = {
                         </div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between;"><label class="form-label required">Description #1</label><span id="cntD1" style="font-size:11px; color:var(--text-tertiary);">65/90</span></div>
-                            <input type="text" class="form-input" id="tmplGgD1" value="Create emotional AI hug videos from old photos in seconds. Try!" oninput="TemplatesModule.updateCharCounter(this, 'cntD1', 90)">
+                            <input type="text" class="form-input" id="tmplGgD1" oninput="TemplatesModule.updateCharCounter(this, 'cntD1', 90)">
                         </div>
                         <div class="form-group">
                             <div style="display:flex; justify-content:space-between;"><label class="form-label">Description #2</label><span id="cntD2" style="font-size:11px; color:var(--text-tertiary);">0/90</span></div>
@@ -690,16 +757,19 @@ const TemplatesModule = {
                     </div>
                     <div class="form-group">
                         <label class="form-label required">Primary Text</label>
-                        <textarea class="form-textarea" id="tmplFbPrimary" rows="2">Transform your photos into moving AI videos with one tap!</textarea>
+                        <textarea class="form-textarea" id="tmplFbPrimary" rows="2"></textarea>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="TemplatesModule.addCopy(this,'tmplFbPrimary')">Add Primary Text</button>
                     </div>
                     <div class="form-row-2">
                         <div class="form-group">
                             <label class="form-label required">Headline</label>
-                            <input type="text" class="form-input" id="tmplFbHeadline" value="AI Video Generator #1">
+                            <input type="text" class="form-input" id="tmplFbHeadline">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="TemplatesModule.addCopy(this,'tmplFbHeadline')">Add Headline</button>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Description</label>
-                            <input type="text" class="form-input" id="tmplFbDesc" value="5M+ Creators Love Nexus AI">
+                            <input type="text" class="form-input" id="tmplFbDesc">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="TemplatesModule.addCopy(this,'tmplFbDesc')">Add Description</button>
                         </div>
                     </div>
                 `}
@@ -711,7 +781,7 @@ const TemplatesModule = {
             return `
                 <div class="form-group">
                     <label class="form-label required">Page Name</label>
-                    <input type="text" class="form-input" id="tmplPageName" placeholder="e.g. Nexus AI Video Official">
+                    <input type="text" class="form-input" id="tmplPageName" placeholder="Tên trang">
                 </div>
                 <div class="form-group">
                     <label class="form-label required">Facebook Page ID</label>

@@ -14,7 +14,7 @@ const BusinessModule = {
                     <p>Báo cáo tài chính P&L tổng thể, phân tích dòng tiền doanh thu, chi phí UA, phí nền tảng và lợi nhuận ròng</p>
                 </div>
                 <div class="page-actions">
-                    <button class="btn btn-primary btn-sm" onclick="App.showToast('Đã xuất báo cáo P&L tài chính!', 'success')">Xuất Báo Cáo P&L</button>
+                    <button class="btn btn-primary btn-sm" onclick="ReportExport.excel(ReportExport.tables(document.getElementById('mainContentArea')),'Business-demo')">Xuất Báo Cáo P&L</button>
                 </div>
             </div>
 

@@ -12,6 +12,7 @@ const CreativesModule = {
         filterMeta: 'All',
         filterAngle: 'All',
         filterProduct: 'All',
+        facets: {}, page: 1, pageSize: 50, newestFirst: true,
         searchTerm: '',
         activeVideo: null,
         cache: null,
@@ -85,15 +86,40 @@ const CreativesModule = {
             const q = this.state.searchTerm.toLowerCase();
             items = items.filter(i => `${i.title} ${i.angle} ${i.product}`.toLowerCase().includes(q));
         }
-        return items;
+        const facets = this.state.facets;
+        items = items.filter(item => ['marketTarget','creator','language','format','tags'].every(key =>
+            !facets[key] || (Array.isArray(item[key]) ? item[key].includes(facets[key]) : item[key] === facets[key])));
+        items = items.filter(item => {
+            const date = item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('sv-SE') : '';
+            return (!facets.from || date >= facets.from) && (!facets.to || (date && date <= facets.to));
+        });
+        const direction = this.state.newestFirst ? -1 : 1;
+        return items.sort((a,b) => direction * String(a.updatedAt || '').localeCompare(String(b.updatedAt || '')));
     },
+
+    pageItems(items) {
+        this.state.page = Math.min(this.state.page, Math.max(1, Math.ceil(items.length / this.state.pageSize)));
+        const offset = (this.state.page - 1) * this.state.pageSize;
+        return items.slice(offset, offset + this.state.pageSize);
+    },
+
+    facetControls(items) {
+        return Object.entries({tags:'Tags',marketTarget:'Market Targets',language:'Languages',format:'Format',creator:'Owner'}).map(([key,title])=>{
+            const values = [...new Set(items.flatMap(item=>item[key] || []))].sort();
+            return `<label>${title} <select class="filter-select" onchange="CreativesModule.setFacet('${key}',this.value)">
+                <option value="">Tất cả</option>${values.map(v=>`<option ${this.state.facets[key]===v?'selected':''} value="${this.escapeHtml(v)}">${this.escapeHtml(v)}</option>`).join('')}</select></label>`;
+        }).join('');
+    },
+    setFacet(key,value) { this.state.facets[key]=value; this.state.page=1; this.refreshDom(); },
+    movePage(delta) { this.state.page=Math.max(1,this.state.page+delta); this.refreshDom(); },
 
     render() {
         this.bindSseEvents();
         const hub = this.getCreativesData();
         const s = hub.summary;
         const items = this.getFilteredItems(hub.items);
-        const isAllSelected = items.length > 0 && items.every(i => this.state.selectedIds.includes(i.id));
+        const page = this.pageItems(items);
+        const isAllSelected = page.length > 0 && page.every(i => this.state.selectedIds.includes(i.id));
 
         setTimeout(() => this.loadData(), 0);
 
@@ -107,8 +133,8 @@ const CreativesModule = {
                     <button class="btn btn-outline btn-sm" onclick="CreativesModule.openHistoryModal()">
                         📜 Lịch sử Batch
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="CreativesModule.toggleSelectAll()">
-                        ${isAllSelected ? 'Deselect All' : 'Select All (' + items.length + ')'}
+                    <button id="creativePageSelect" class="btn btn-outline btn-sm" onclick="CreativesModule.toggleSelectAll()">
+                        ${isAllSelected ? 'Deselect page' : 'Select All (' + page.length + ')'}
                     </button>
                     <button class="btn btn-outline btn-sm" onclick="CreativesModule.openUploadModal()">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
@@ -131,15 +157,16 @@ const CreativesModule = {
                     <input type="text" class="filter-input" placeholder="🔍 Tìm creative, angle code, tên file..." value="${this.escapeHtml(this.state.searchTerm)}" oninput="CreativesModule.onSearch(this.value)">
                     
                     <select class="filter-select" onchange="CreativesModule.filterTikTokPolicy(this.value)">
-                        <option value="All" ${this.state.filterTikTok === 'All' ? 'selected' : ''}>TikTok Policy: Tất cả</option>
+                        <option value="All" ${this.state.filterTikTok === 'All' ? 'selected' : ''}>TikTok nội bộ: Tất cả</option>
                         <option value="Passed" ${this.state.filterTikTok === 'Passed' ? 'selected' : ''}>Passed (Hợp lệ)</option>
+                        <option value="Review" ${this.state.filterTikTok === 'Review' ? 'selected' : ''}>Review</option>
                         <option value="Check failed" ${this.state.filterTikTok === 'Check failed' ? 'selected' : ''}>Check failed (Lỗi)</option>
                     </select>
 
                     <select class="filter-select" onchange="CreativesModule.filterMetaPolicy(this.value)">
-                        <option value="All" ${this.state.filterMeta === 'All' ? 'selected' : ''}>Meta Policy: Tất cả</option>
+                        <option value="All" ${this.state.filterMeta === 'All' ? 'selected' : ''}>Meta nội bộ: Tất cả</option>
                         <option value="Approved" ${this.state.filterMeta === 'Approved' ? 'selected' : ''}>Approved (Đã duyệt)</option>
-                        <option value="Review" ${this.state.filterMeta === 'Review' ? 'selected' : ''}>Review (Đang duyệt AI)</option>
+                        <option value="Review" ${this.state.filterMeta === 'Review' ? 'selected' : ''}>Review (Cần rà soát)</option>
                         <option value="Flagged" ${this.state.filterMeta === 'Flagged' ? 'selected' : ''}>Flagged (Bị gắn cờ)</option>
                     </select>
 
@@ -155,11 +182,7 @@ const CreativesModule = {
 
                     <select class="filter-select" onchange="CreativesModule.filterByProduct(this.value)">
                         <option value="All">Product IDs: Tất cả</option>
-                        <option value="AIP922">AIP922 (Nexus)</option>
-                        <option value="AIP886">AIP886 (Framly)</option>
-                        <option value="AIP919">AIP919 (GeniAI)</option>
-                        <option value="AAP885">AAP885 (CloutDrama)</option>
-                        <option value="AAP858">AAP858 (AI Couple)</option>
+                        ${App.productOptions(this.state.filterProduct)}
                     </select>
                 </div>
                 <div class="filter-group-right">
@@ -169,6 +192,11 @@ const CreativesModule = {
                 </div>
             </div>
 
+            <div class="filter-toolbar"><span id="creativeFacets">${this.facetControls(hub.items)}</span>
+                <label>Từ <input type="date" value="${this.escapeHtml(this.state.facets.from)}" onchange="CreativesModule.setFacet('from',this.value)"></label>
+                <label>Đến <input type="date" value="${this.escapeHtml(this.state.facets.to)}" onchange="CreativesModule.setFacet('to',this.value)"></label>
+                <select aria-label="Thứ tự cập nhật" onchange="CreativesModule.state.newestFirst=this.value==='desc';CreativesModule.movePage(-Infinity)"><option value="desc">Mới nhất</option><option value="asc" ${this.state.newestFirst?'':'selected'}>Cũ nhất</option></select>
+            </div>
             <!-- Batch Actions Bar -->
             ${this.state.selectedIds.length > 0 ? `
                 <div style="background: var(--primary-light); border: 1px solid var(--primary-border); border-radius: var(--radius-md); padding: 10px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
@@ -184,9 +212,13 @@ const CreativesModule = {
 
             <!-- Creative Cards Grid -->
             <div class="creative-grid" id="creativeCardsGrid">
-                ${this.renderCardsHtml(items)}
+                ${this.renderCardsHtml(page)}
             </div>
 
+            <div class="filter-toolbar"><button onclick="CreativesModule.movePage(-1)">Previous</button>
+                <span id="creativePager">${this.state.page} / ${Math.max(1,Math.ceil(items.length/this.state.pageSize))}</span>
+                <button onclick="CreativesModule.movePage(1)">Next</button><select aria-label="Creative mỗi trang" onchange="CreativesModule.state.pageSize=Number(this.value);CreativesModule.movePage(-Infinity)">
+                ${[20,50,100].map(n=>`<option value="${n}" ${n===this.state.pageSize?'selected':''}>${n} / page</option>`).join('')}</select></div>
             ${this.renderVideoPlayerModal()}
             ${this.renderUploadModal()}
             ${this.renderBulkLaunchModal()}
@@ -232,7 +264,7 @@ const CreativesModule = {
                         <div class="creative-badge-top-left">
                             <span class="badge" style="background: rgba(0,0,0,0.65); color: white; font-size: 10px;">${this.escapeHtml(cr.type)}</span>
                             <span class="badge" style="background: rgba(0,0,0,0.65); color: #cbd5e1; font-size: 10px;">${this.escapeHtml(cr.visibility)}</span>
-                            ${cr.publicUrl ? `<span class="badge" style="background: rgba(16,185,129,0.85); color: white; font-size: 10px;">MP4</span>` : ''}
+                            ${cr.publicUrl ? `<span class="badge" style="background: rgba(16,185,129,0.85); color: white; font-size: 10px;">${this.escapeHtml(cr.fileName.split('.').pop().toUpperCase())}</span>` : ''}
                         </div>
                         <div class="creative-badge-top-right" onclick="event.stopPropagation()">
                             <input type="checkbox" style="width: 16px; height: 16px; cursor: pointer;" ${checked ? 'checked' : ''} onchange="CreativesModule.toggleSelect('${this.escapeHtml(cr.id)}')">
@@ -252,13 +284,13 @@ const CreativesModule = {
                         </div>
                         <div class="creative-policies">
                             <div class="policy-item">
-                                <span style="font-weight: 600;">TIKTOK</span>
-                                <span class="badge ${cr.tiktokPolicy === 'Passed' ? 'badge-success' : 'badge-danger'}">
-                                    ${cr.tiktokPolicy === 'Passed' ? '✓ Passed' : '✕ ' + this.escapeHtml(cr.tiktokPolicy)}
+                                <span style="font-weight: 600;">TIKTOK · nội bộ</span>
+                                <span class="badge ${cr.tiktokPolicy === 'Passed' ? 'badge-success' : cr.tiktokPolicy === 'Review' ? 'badge-warning' : 'badge-danger'}">
+                                    ${cr.tiktokPolicy === 'Passed' ? '✓ Passed' : this.escapeHtml(cr.tiktokPolicy)}
                                 </span>
                             </div>
                             <div class="policy-item">
-                                <span style="font-weight: 600;">META · AI</span>
+                                <span style="font-weight: 600;">META · nội bộ</span>
                                 <span class="badge ${cr.metaPolicy === 'Approved' ? 'badge-success' : cr.metaPolicy === 'Review' ? 'badge-warning' : 'badge-danger'}">
                                     ${this.escapeHtml(cr.metaPolicy)}
                                 </span>
@@ -272,6 +304,8 @@ const CreativesModule = {
                             </span>
                         </div>
                         <div class="creative-card-footer">
+                            <button class="btn btn-outline btn-sm" data-id="${this.escapeHtml(cr.id)}" onclick="CreativesModule.launchHistory(this.dataset.id)">Lịch sử launch</button>
+                            ${cr.campaignFailed>0?`<button class="btn btn-outline btn-sm" data-id="${this.escapeHtml(cr.id)}" onclick="CreativesModule.launchHistory(this.dataset.id,true)">Retry</button>`:''}
                             <span>By ${this.escapeHtml(cr.creator)}</span>
                             <span>${this.escapeHtml(cr.updatedAgo)}</span>
                         </div>
@@ -279,6 +313,41 @@ const CreativesModule = {
                 </div>
             `;
         }).join('');
+    },
+
+    async launchHistory(id,failedOnly=false) {
+        const modal=document.getElementById('creativeVideoModalBackdrop');
+        modal.innerHTML='<div class="modal-box" style="max-width:900px"><div class="modal-header"><h3>Lịch sử launch và phản hồi provider</h3><button class="modal-close-btn" onclick="CreativesModule.closeVideoPlayer()">×</button></div><div class="modal-body"></div></div>';
+        modal.classList.add('open');
+        const body=modal.querySelector('.modal-body');
+        const path='/api/v1/creatives/'+encodeURIComponent(id)+'/launches';
+        const reload=async()=>{
+            body.textContent='Đang tải…';
+            const data=await PandaWindApi.request(path);
+            const items=failedOnly?data.items.filter(j=>j.status==='FAILED'):data.items;
+            body.replaceChildren();
+            if(!items.length){body.textContent=failedOnly?'Không còn job lỗi cho creative này.':'Creative chưa được dùng trong job nào.';return;}
+            for(const j of items){
+                const section=document.createElement('section');
+                section.innerHTML='<h4>'+this.escapeHtml(j.planned_campaign_name)+'</h4>'+
+                    LiveReports.table(['Account / kênh','Job / campaign ID','Trạng thái / lần chạy','Thời điểm','Lỗi'],[[
+                        j.ad_account_id+' · '+j.channel,j.id+' / '+(j.platform_campaign_id || '—'),
+                        j.status+' · '+j.attempt_count+' · '+j.execution_mode,j.observed_at,j.error_message || j.error_code || '—']])+
+                    (j.reviews.length ? LiveReports.table(['Ad','Trạng thái từ provider','Lần đọc'],j.reviews.map(r=>[r.ad,r.status,r.checked])):'<p>Chưa ghi nhận phản hồi duyệt từ provider.</p>');
+                body.append(section);
+                const action=(label,fn)=>{
+                    const button=document.createElement('button');
+                    button.className='btn btn-outline btn-sm';button.textContent=label;section.append(button);
+                    button.onclick=async()=>{
+                        button.disabled=true;
+                        try{await fn();await reload();}catch(e){App.showToast(e.message,'danger');button.disabled=false;}
+                    };
+                };
+                if(j.status==='FAILED' && j.is_retryable) action('Retry job này',()=>PandaWindApi.retryLaunchJob(j.id));
+                if(j.execution_mode==='live_api') action('Đọc trạng thái provider',()=>PandaWindApi.request(path+'/'+encodeURIComponent(j.id)+'/review',{method:'POST'}));
+            }
+        };
+        try{await reload();}catch(e){body.textContent=e.message;}
     },
 
     async loadData(force = false) {
@@ -314,7 +383,12 @@ const CreativesModule = {
         const hub = this.getCreativesData();
         const items = this.getFilteredItems(hub.items);
         const grid = document.getElementById('creativeCardsGrid');
-        if (grid) grid.innerHTML = this.renderCardsHtml(items);
+        const page = this.pageItems(items);
+        if (grid) grid.innerHTML = this.renderCardsHtml(page);
+        const facets=document.getElementById('creativeFacets'), pager=document.getElementById('creativePager'), select=document.getElementById('creativePageSelect');
+        if (facets) facets.innerHTML=this.facetControls(hub.items);
+        if (pager) pager.textContent=this.state.page+' / '+Math.max(1,Math.ceil(items.length/this.state.pageSize));
+        if (select) select.textContent=page.length && page.every(i=>this.state.selectedIds.includes(i.id))?'Deselect page':'Select All ('+page.length+')';
         const stats = document.getElementById('creativesSummaryGrid');
         if (stats) stats.innerHTML = this.renderSummaryCards(hub.summary);
     },
@@ -329,12 +403,12 @@ const CreativesModule = {
     },
 
     toggleSelectAll() {
-        const items = this.getFilteredItems(this.getCreativesData().items);
+        const items = this.pageItems(this.getFilteredItems(this.getCreativesData().items));
         const allSelected = items.length > 0 && items.every(i => this.state.selectedIds.includes(i.id));
         if (allSelected) {
-            this.state.selectedIds = [];
+            this.state.selectedIds = this.state.selectedIds.filter(id=>!items.some(item=>item.id===id));
         } else {
-            this.state.selectedIds = items.map(i => i.id);
+            this.state.selectedIds = [...new Set([...this.state.selectedIds,...items.map(i=>i.id)])];
         }
         App.renderRoute();
     },
@@ -349,7 +423,13 @@ const CreativesModule = {
         App.showToast('🛡️ Đang chạy kiểm duyệt chính sách AI cho Creatives...', 'info');
         try {
             if (window.PandaWindApi) {
-                const res = await window.PandaWindApi.recheckCreativePolicy(this.state.selectedIds);
+                const ids = this.state.selectedIds.length ? [...this.state.selectedIds] : this.getCreativesData().items.map(item => item.id);
+                const res = {passedCount: 0, flaggedCount: 0};
+                for (const id of ids) {
+                    const result = await window.PandaWindApi.recheckCreativePolicy([id]);
+                    res.passedCount += result.passedCount;
+                    res.flaggedCount += result.flaggedCount;
+                }
                 App.showToast(`Kiểm duyệt hoàn tất: ${res.passedCount} đạt chuẩn, ${res.flaggedCount} cần rà soát.`, 'success');
                 await this.loadData(true);
             }
@@ -400,7 +480,7 @@ const CreativesModule = {
                         ` : `
                             <div style="position: absolute; inset:0; background: ${cr.posterGradient || 'linear-gradient(135deg, #1e1b4b, #312e81)'}; display:flex; flex-direction:column; align-items:center; justify-content:center; color:white; text-align:center; padding:20px;">
                                 <div style="font-weight: 700; font-size: 15px; margin-bottom: 6px;">${this.escapeHtml(cr.title)}</div>
-                                <div style="font-size: 12px; color: #e2e8f0;">Asset Seed (${this.escapeHtml(cr.resolution)} · ${this.escapeHtml(cr.duration)})</div>
+                                <div style="font-size: 12px; color: #e2e8f0;">Thông tin file (${this.escapeHtml(cr.resolution)} · ${this.escapeHtml(cr.duration)})</div>
                                 <div style="margin-top: 12px; display: flex; gap: 8px;">
                                     <span class="badge badge-info">${this.escapeHtml(cr.angle)}</span>
                                     <span class="badge badge-success">${this.escapeHtml(cr.language)}</span>
@@ -409,10 +489,10 @@ const CreativesModule = {
                         `}
                     </div>
                     <div style="margin-top: 12px; background: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 12px; color: white; font-size: 12px;">
-                        <div style="font-weight: 700; margin-bottom: 6px; color: #93c5fd;">Thông số & Chính sách:</div>
+                        <div style="font-weight: 700; margin-bottom: 6px; color: #93c5fd;">Thông số và kiểm tra nội bộ</div>
                         <div>• <strong>SHA-256:</strong> <code>${this.escapeHtml((cr.sha256Hash || '').slice(0, 20))}...</code></div>
                         <div>• <strong>TikTok:</strong> ${this.escapeHtml(cr.tiktokPolicyReason)}</div>
-                        <div>• <strong>Meta AI:</strong> ${this.escapeHtml(cr.metaPolicyReason)}</div>
+                        <div>• <strong>Meta (kiểm tra nội bộ):</strong> ${this.escapeHtml(cr.metaPolicyReason)}</div>
                         ${cr.youtubeVideoId ? `<div>• <strong>YouTube ID:</strong> <code>${this.escapeHtml(cr.youtubeVideoId)}</code></div>` : ''}
                     </div>
                 </div>
@@ -447,7 +527,8 @@ const CreativesModule = {
         const fileInput = document.getElementById('creativeUploadFileInput');
         const files = fileInput ? Array.from(fileInput.files || []) : [];
         const meta = {
-            productId: document.getElementById('uploadProdSelect')?.value || 'AIP922',
+            productId: document.getElementById('uploadProdSelect')?.value || '',
+            tags: document.getElementById('uploadTags')?.value || '',
             angleCode: document.getElementById('uploadAngleSelect')?.value || 'Transformation',
             marketTarget: document.getElementById('uploadMarketSelect')?.value || 'US / Tier 1',
             languageCode: document.getElementById('uploadLangSelect')?.value || 'English',
@@ -491,7 +572,7 @@ const CreativesModule = {
                             <div style="font-size: 32px; margin-bottom: 6px;">📤</div>
                             <div style="font-size: 13.5px; font-weight: 700; color: var(--text-primary);" id="pickedFilesLabel">Click để chọn file MP4 / MOV / PNG / JPG từ máy tính</div>
                             <div style="font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px;">Server tự tính SHA-256 chống upload trùng và đọc kích thước/thời lượng video</div>
-                            <input type="file" id="creativeUploadFileInput" accept="video/*,image/*" multiple style="display:none;" onchange="CreativesModule.onFilePicked(this)">
+                            <input type="file" id="creativeUploadFileInput" accept="video/mp4,image/png,image/jpeg,image/webp" multiple style="display:none;" onchange="CreativesModule.onFilePicked(this)">
                         </div>
                         <div class="form-row-2">
                             <div class="form-group">
@@ -507,15 +588,12 @@ const CreativesModule = {
                             <div class="form-group">
                                 <label class="form-label required">Product ID</label>
                                 <select class="form-select" id="uploadProdSelect">
-                                    <option value="AIP922">AIP922 (Nexus - AI Video)</option>
-                                    <option value="AIP886">AIP886 (Framly - AI Photo)</option>
-                                    <option value="AIP919">AIP919 (GeniAI)</option>
-                                    <option value="AAP885">AAP885 (CloutDrama)</option>
-                                    <option value="AAP858">AAP858 (AI Couple)</option>
+                                    ${App.productOptions(this.state.filterProduct)}
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label class="form-label required">Angle Code</label>
+                                <input class="form-input" id="uploadTags" aria-label="Tags" placeholder="Tags, cách nhau bằng dấu phẩy">
                                 <select class="form-select" id="uploadAngleSelect">
                                     <option value="Transformation">Transformation</option>
                                     <option value="AI Hug">AI Hug</option>
@@ -547,7 +625,7 @@ const CreativesModule = {
                             </div>
                         </div>
                         <label style="font-size: 12.5px; display:flex; align-items:center; gap:8px;">
-                            <input type="checkbox" id="uploadAutoCheck" checked> Quét tự động vi phạm chính sách TikTok & Meta ngay khi tải lên
+                            <input type="checkbox" id="uploadAutoCheck" checked> Kiểm tra nội bộ ảnh hoặc khung hình video và chữ tiếng Anh khi tải lên
                         </label>
                     </div>
                     <div class="modal-footer">
@@ -634,9 +712,7 @@ const CreativesModule = {
             return;
         }
 
-        const simFail = Boolean(document.getElementById('chkSimulateFailOnce')?.checked);
         const options = {};
-        if (simFail) options.simulateFailOnce = true;
         if (launchPaused) options.launchPaused = true;
         if (allowHighBudget) options.allowHighBudget = true;
 
@@ -646,7 +722,6 @@ const CreativesModule = {
             const res = await window.PandaWindApi.launchBulkCampaigns({
                 creativeIds: this.state.selectedIds,
                 packageIds: this.state.selectedPackageIds,
-                createdBy: 'HoangNC',
                 options
             }, idemKey);
 
@@ -875,10 +950,6 @@ const CreativesModule = {
                         <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--text-primary); cursor:pointer;">
                             <input type="checkbox" id="chkLaunchPaused" ${hasLivePackage ? 'checked' : ''} style="margin-top:2px;">
                             <span><strong>🛡️ Chế độ an toàn: Giữ trạng thái PAUSED sau khi tạo xong</strong><br><span style="color:var(--text-tertiary); font-size:11px;">Tạo đủ Campaign/AdGroup/Ad nhưng chưa cắn tiền thật để Marketer kiểm tra lại trên Ads Manager.</span></span>
-                        </label>
-                        <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary); cursor:pointer;">
-                            <input type="checkbox" id="chkSimulateFailOnce">
-                            Giả lập 1 Job lỗi tạm thời để test cơ chế Checkpoint Resume & Retry
                         </label>
                     </div>
                 </div>

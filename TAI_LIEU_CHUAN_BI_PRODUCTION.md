@@ -19,10 +19,18 @@ Cả hai chức năng chạy trên cùng một Backend (`Node.js + TypeScript + 
 
 *(Chỉ cần chuẩn bị và cấu hình 1 lần — sử dụng đồng thời cho cả Bắn Camp lẫn Kéo Báo Cáo)*
 
+### Tài khoản quản trị MktPro khi bàn giao
+
+Trên máy quản trị, trỏ `backend/.env` tới đúng PostgreSQL của môi trường triển khai. Từ thư mục gốc dự án, chạy `.\backend\scripts\create-admin.ps1 -Username admin` và nhập mật khẩu khi được hỏi. Bàn giao quyền qua tài khoản riêng cho từng người. Hướng dẫn đặt lại mật khẩu và khôi phục quyền quản trị nằm trong [hướng dẫn tài khoản](README.md#tài-khoản-và-đăng-nhập).
+
+Phục vụ web qua HTTPS. Nếu proxy kết thúc TLS, giữ header `Host` của web và đặt `COOKIE_SECURE=true` cho backend. Kiểm tra bằng cửa sổ trình duyệt mới: mở dashboard phải chuyển tới trang đăng nhập, tài khoản viewer đọc được báo cáo, và sau khi đăng xuất API báo cáo phải trả `401`.
+
+`ADMIN_API_KEY` là khóa tùy chọn cho tích hợp máy chủ với quyền quản trị. `WEBHOOK_SECRET` xác thực dữ liệu từ webhook. Quản lý các giá trị này trong môi trường triển khai; người dùng đăng nhập web bằng mật khẩu cá nhân.
+
 ### 1.1. Hạ tầng Server & Tên miền HTTPS công khai
 - **Domain HTTPS (`https://<domain-cua-ban>`)** trỏ về Backend cổng `4000` (qua Nginx hoặc Cloudflare Tunnel):
   1. **Nhận Realtime Webhook/Postback** từ MMP (AppsFlyer / Adjust) và các kênh quảng cáo gửi về `POST https://<domain-cua-ban>/api/v1/webhooks/:source`.
-  2. **Cung cấp URL Media công khai (`PUBLIC_MEDIA_BASE_URL`)**: Khi set biến môi trường `PUBLIC_MEDIA_BASE_URL`, hệ thống sẽ gửi `file_url` để Meta tự kéo video `.mp4` qua đường truyền Server-to-Server (nhanh hơn upload binary trực tiếp khi chạy nhiều luồng). Lưu ý chỉ định thư mục tĩnh tại `/uploads/creatives/<ten-file>`.
+  2. **Media creative.** Chuyển yêu cầu tải tệp tại `/uploads/creatives/` tới Fastify để kiểm tra phiên và quyền đọc. Với video lưu tại đây, backend gửi nội dung tệp sang Meta khi thực hiện lệnh launch.
 
 ### 1.2. Tham số Kinh doanh & Quy chuẩn Mã Định Danh (`.env` / `system_settings`)
 Tập tin cấu hình hiện tại: `mkt-tool/backend/.env`
@@ -30,7 +38,7 @@ Tập tin cấu hình hiện tại: `mkt-tool/backend/.env`
 ```ini
 # --- CẤU HÌNH HIỆN CÓ ---
 PORT=4000
-DATABASE_URL=postgres://pandawind:pandawind123@127.0.0.1:5434/pandawind_mktpro
+DATABASE_URL=postgres://<db_user>:<db_password>@127.0.0.1:5434/pandawind_mktpro
 TIMEZONE=Asia/Ho_Chi_Minh
 SYNC_WORKER_INTERVAL_MS=8000
 SYNC_WORKER_ENABLED=true

@@ -1,16 +1,10 @@
 /**
- * PandaWind MktPro - Backend API & Realtime SSE Client
+ * MktPro - Backend API & Realtime SSE Client
  * Tự động kết nối Backend Node.js/Fastify + PostgreSQL và fallback an toàn khi mở offline
  */
 
 (function () {
-    const isBackendSameOrigin =
-        typeof window !== 'undefined' &&
-        window.location &&
-        window.location.protocol.startsWith('http') &&
-        window.location.port === '4000';
-
-    const DEFAULT_BASE = isBackendSameOrigin ? '' : 'http://localhost:4000';
+    const DEFAULT_BASE = '';
 
     const PandaWindApi = {
         baseUrl: DEFAULT_BASE,
@@ -50,10 +44,6 @@
 
             try {
                 const headers = Object.assign({}, options.headers || {});
-                const adminKey = typeof localStorage !== 'undefined' ? (localStorage.getItem('pandawind_admin_key') || '').trim() : '';
-                if (adminKey && !headers['x-admin-key']) {
-                    headers['x-admin-key'] = adminKey;
-                }
                 if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
                     headers['Content-Type'] = 'application/json';
                 }
@@ -70,6 +60,7 @@
                     ? await resp.json()
                     : await resp.text();
 
+                if (resp.status === 401) location.replace('/login.html');
                 if (!resp.ok) {
                     const msg = (data && data.error) ? data.error : `HTTP ${resp.status}`;
                     const err = new Error(msg);
@@ -197,13 +188,6 @@
             });
         },
 
-        setAdminKey(key) {
-            if (typeof localStorage === 'undefined') return;
-            const trimmed = String(key || '').trim();
-            if (trimmed) localStorage.setItem('pandawind_admin_key', trimmed);
-            else localStorage.removeItem('pandawind_admin_key');
-        },
-
         // Templates Management
         getTemplates(type, params = {}) {
             if (!type) return this.request('/api/v1/templates');
@@ -218,6 +202,14 @@
         },
 
         // Tactics Management
+        getTacticCampaigns(id) {
+            return this.request(`/api/v1/tactics/${encodeURIComponent(id)}/campaigns`);
+        },
+
+        simulateTactic(id, params) {
+            return this.request(`/api/v1/tactics/${encodeURIComponent(id)}/simulation${this.buildQuery(params)}`);
+        },
+
         getTactics(params = {}) {
             return this.request(`/api/v1/tactics${this.buildQuery(params)}`);
         },
@@ -256,8 +248,6 @@
         async uploadCreativeBinary(file, meta = {}) {
             const qs = this.buildQuery(Object.assign({ fileName: file.name }, meta));
             const headers = { 'Content-Type': file.type || 'application/octet-stream' };
-            const adminKey = typeof localStorage !== 'undefined' ? (localStorage.getItem('pandawind_admin_key') || '').trim() : '';
-            if (adminKey) headers['x-admin-key'] = adminKey;
 
             const resp = await fetch(`${this.baseUrl}/api/v1/creatives/upload${qs}`, {
                 method: 'POST',
@@ -279,6 +269,7 @@
 
         recheckCreativePolicy(creativeIds) {
             return this.request('/api/v1/creatives/recheck-policy', {
+                timeoutMs: 65000,
                 method: 'POST',
                 body: JSON.stringify({ creativeIds })
             });

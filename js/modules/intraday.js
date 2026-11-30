@@ -11,9 +11,12 @@ const IntradayModule = {
         filterDate: '',
         filterDivision: 'All',
         filterProduct: 'All',
+        campaigns: [],
+        sortKey:'spendVnd', sortDescending:true,
         filterChannel: 'All',
         filterMarketer: 'All',
         filterCountry: 'All',
+        hiddenColumns: [],
         searchTerm: '',
         isLoading: false,
         lastError: null
@@ -28,6 +31,7 @@ const IntradayModule = {
             date: this.state.filterDate || undefined,
             division: this.state.filterDivision || 'All',
             product: this.state.filterProduct || 'All',
+            campaigns: this.state.campaigns.join(',') || 'All',
             channel: this.state.filterChannel || 'All',
             marketer: this.state.filterMarketer || 'All',
             country: this.state.filterCountry || 'All',
@@ -56,86 +60,8 @@ const IntradayModule = {
         return Number.isFinite(n) ? n : null;
     },
 
-    getFallbackReport() {
-        const d = window.PANDAWIND_DATA.intraday;
-        const s = d.summary;
-        const rate = 25718;
-
-        const mapNode = (node) => {
-            const out = {
-                id: node.id,
-                type: node.type,
-                name: node.name,
-                productId: node.productId,
-                channel: node.channel,
-                campaignId: node.campaignId || '-',
-                externalCampaignId: node.campaignId || '-',
-                countries: node.countries || (node.type === 'product' ? 'Global' : 'All Target'),
-                budgetVnd: this.parseShorthandMoney(node.budget, rate),
-                roasD0: this.parsePercent(node.roasD0),
-                roasD0T1: this.parsePercent(node.roasD0T1),
-                roasT2: this.parsePercent(node.roasT2) ?? 107.89,
-                roasT3: this.parsePercent(node.roasT3) ?? 107.21,
-                spendVnd: this.parseShorthandMoney(node.spend, rate),
-                revenueVnd: this.parseShorthandMoney(node.revenue, rate),
-                conversions: parseInt(String(node.conversion || '0').replace(/,/g, ''), 10) || 0,
-                cpiVnd: this.parseShorthandMoney(node.cpi, rate),
-                ltvVnd: this.parseShorthandMoney(node.ltv, rate),
-                estRoas: this.parsePercent(node.estRoas),
-                estRoasH1: this.parsePercent(node.estRoasH1) ?? 105.55,
-                status: node.status || 'ON',
-                lastUpdate: node.lastUpdate || '-'
-            };
-            if (node.children) {
-                out.children = node.children.map(mapNode);
-            }
-            return out;
-        };
-
-        return {
-            summary: {
-                date: '',
-                displayDate: s.date,
-                currentHourLabel: '#20:00',
-                lastUpdate: 'Chế độ tĩnh (Offline)',
-                exchangeRate: rate,
-                spendVnd: s.spendVnd,
-                cohortRevVnd: s.cutoffRevVnd,
-                cutoffRevVnd: s.cutoffRevVnd,
-                roas: s.roas,
-                pl2Vnd: s.pl2Vnd,
-                percentPl2: s.percentPl2,
-                estRoas: s.estRoas,
-                totalInstall: s.totalInstall,
-                cpiVnd: s.cpiVnd,
-                ltvVnd: s.ltvVnd
-            },
-            grandTotal: {
-                spendVnd: s.spendVnd,
-                revenueVnd: s.cutoffRevVnd,
-                conversions: s.totalInstall,
-                roasD0: s.roas,
-                estRoas: s.estRoas,
-                lastUpdate: 'Offline'
-            },
-            hourly: d.hourly,
-            treeData: d.treeData.map(mapNode),
-            meta: {
-                products: window.PANDAWIND_DATA.products.map(p => ({ id: p.id, name: p.name })),
-                marketers: [
-                    { id: 'HoangNC', fullName: 'Nguyễn Công Hoàng' },
-                    { id: 'TrangDQ', fullName: 'Đồng Quỳnh Trang' },
-                    { id: 'PhuongNTK', fullName: 'Nguyễn Thị Kim Phượng' },
-                    { id: 'MinhTV', fullName: 'Trần Văn Minh' },
-                    { id: 'LienDT', fullName: 'Đỗ Thị Liên' }
-                ],
-                ggsheetCsvUrl: ''
-            }
-        };
-    },
-
     getDisplayReport() {
-        return this.reportData || this.getFallbackReport();
+        return this.reportData || {summary:{}, grandTotal:{}, treeData:[], hourly:[], meta:{products:[],marketers:[]}};
     },
 
     ensureAutoExpand(report) {
@@ -154,16 +80,8 @@ const IntradayModule = {
         const report = this.getDisplayReport();
         this.ensureAutoExpand(report);
 
-        const products = (report.meta && report.meta.products) || [
-            { id: 'AIP922' }, { id: 'AIP886' }, { id: 'AIP919' }, { id: 'AAP885' }, { id: 'AAP858' }
-        ];
-        const marketers = (report.meta && report.meta.marketers) || [
-            { id: 'HoangNC', fullName: 'Nguyễn Công Hoàng' },
-            { id: 'TrangDQ', fullName: 'Đồng Quỳnh Trang' },
-            { id: 'PhuongNTK', fullName: 'Nguyễn Thị Kim Phượng' },
-            { id: 'MinhTV', fullName: 'Trần Văn Minh' },
-            { id: 'LienDT', fullName: 'Đỗ Thị Liên' }
-        ];
+        const products = report.meta?.products || [];
+        const marketers = report.meta?.marketers || [];
         const exchangeRate = (report.summary && report.summary.exchangeRate) || 25718;
         const activeDate = this.state.filterDate || (report.summary && report.summary.date) || '';
 
@@ -185,12 +103,13 @@ const IntradayModule = {
                             <span style="color: var(--text-tertiary); font-weight: 600;">Products:</span>
                             <span class="badge ${this.state.filterProduct === 'All' ? 'badge-info' : 'badge-neutral'}" style="cursor: pointer;" onclick="IntradayModule.selectProductPill('All')">All</span>
                             ${products.map(p => `
-                                <span class="badge ${this.state.filterProduct === p.id ? 'badge-info' : 'badge-neutral'}" style="cursor: pointer;" onclick="IntradayModule.selectProductPill('${p.id}')">${p.id}</span>
+                                <span class="badge ${this.state.filterProduct.split(',').includes(p.id) ? 'badge-info' : 'badge-neutral'}" style="cursor: pointer;" data-product="${this.escapeHtml(p.id)}" onclick="IntradayModule.selectProductPill(this.dataset.product)">${this.escapeHtml(p.id)}</span>
                             `).join('')}
                         </div>
 
                         <input type="text" id="intradaySearchInput" class="filter-input" placeholder="🔍 Tìm chiến dịch / ID..." style="max-width: 180px;" value="${this.escapeHtml(this.state.searchTerm)}" oninput="IntradayModule.onSearchInput(this.value)">
 
+                        <details ontoggle="if(this.open) IntradayModule.campaignPicker(this)"><summary>Campaigns (${this.state.campaigns.length||'All'})</summary><div></div></details>
                         <select id="intradayChannelFilter" class="filter-select" onchange="IntradayModule.setFilter('filterChannel', this.value)">
                             <option value="All" ${this.state.filterChannel === 'All' ? 'selected' : ''}>Channel: All Channels</option>
                             <option value="Facebook" ${this.state.filterChannel === 'Facebook' ? 'selected' : ''}>Facebook</option>
@@ -204,7 +123,7 @@ const IntradayModule = {
                         <select id="intradayMarketerFilter" class="filter-select" onchange="IntradayModule.setFilter('filterMarketer', this.value)">
                             <option value="All" ${this.state.filterMarketer === 'All' ? 'selected' : ''}>Marketer: All Marketers</option>
                             ${marketers.map(m => `
-                                <option value="${m.id}" ${this.state.filterMarketer === m.id ? 'selected' : ''}>${m.fullName}</option>
+                                <option value="${this.escapeHtml(m.id)}" ${this.state.filterMarketer === m.id ? 'selected' : ''}>${this.escapeHtml(m.fullName)}</option>
                             `).join('')}
                         </select>
 
@@ -232,10 +151,10 @@ const IntradayModule = {
                             <span style="color: var(--primary);">USD = ${exchangeRate.toLocaleString('en-US')} VND</span>
                         </div>
 
-                        <button class="btn btn-outline btn-sm" onclick="IntradayModule.exportExcel()">
+                        <button class="btn btn-outline btn-sm" onclick="IntradayModule.exportView('excel')">
                             📊 Excel
                         </button>
-                        <button class="btn btn-outline btn-sm" onclick="IntradayModule.openGgsheetModal()">
+                        <button class="btn btn-outline btn-sm" onclick="IntradayModule.exportView('drive')">
                             📋 GGSheet
                         </button>
                         <button class="btn btn-primary btn-sm" onclick="App.setRoute('data-management')">
@@ -280,6 +199,7 @@ const IntradayModule = {
     renderDynamicBody(report) {
         const config = window.PANDAWIND_DATA.config;
         const s = report.summary;
+        if (!report.treeData.length) return '<p role="status">' + (this.state.lastError ? this.escapeHtml(this.state.lastError) : this.reportData ? 'Chưa có số liệu trong kỳ đã chọn.' : 'Đang tải báo cáo…') + '</p>';
         const gt = report.grandTotal || {};
         const rate = s.exchangeRate || 25718;
         const isVnd = config.currency === 'VND';
@@ -449,6 +369,12 @@ const IntradayModule = {
             </div>
 
             <!-- Full Hierarchical AG-Grid Style Table -->
+            <style id="intradayColumnStyles">${this.columnStyles()}</style>
+            <div class="filter-toolbar">${this.columnPicker('Dimensions',2,['Channel','Campaign ID','Status','Countries','Budget'])}
+            ${this.columnPicker('Metrics',7,['ROAS D0','ROAS D0 T-1','Spend','Revenue','Conversion','CPI','LTV','Est ROAS','Est ROAS H1','ROAS D0 T-2','ROAS D0 T-3','Last update'])}
+            <button class="btn btn-outline btn-sm" onclick="IntradayModule.exportExcel()">Tải CSV</button>
+            <button class="btn btn-outline btn-sm" onclick="IntradayModule.exportView('copy')">Sao chép cho Sheets</button>
+            <button class="btn btn-outline btn-sm" onclick="IntradayModule.openGgsheetModal()">Nhập từ Google Sheets</button></div>
             <div class="data-table-container">
                 <div class="table-responsive" id="intradayTableWrap">
                     <table class="pandawind-table">
@@ -460,18 +386,11 @@ const IntradayModule = {
                                 <th>Status</th>
                                 <th>Countries</th>
                                 <th>Budget</th>
-                                <th>ROASD0</th>
-                                <th>ROASD0 T-1</th>
-                                <th>Spend</th>
-                                <th>Revenue</th>
-                                <th>Conversion</th>
-                                <th>CPI</th>
-                                <th>LTV</th>
-                                <th>Est Roas</th>
-                                <th>Est Roas H1</th>
-                                <th>ROASD0 T-2</th>
-                                <th>ROASD0 T-3</th>
-                                <th>Last update</th>
+                                ${Object.entries({roasD0:'ROASD0',roasD0T1:'ROASD0 T-1',spendVnd:'Spend',revenueVnd:'Revenue',conversions:'Conversion',
+                                    cpiVnd:'CPI',ltvVnd:'LTV',estRoas:'Est Roas',estRoasH1:'Est Roas H1',roasT2:'ROASD0 T-2',roasT3:'ROASD0 T-3',lastUpdate:'Last update'}).map(([key,title])=>{
+                                    const active=this.state.sortKey===key;
+                                    return `<th aria-sort="${active?(this.state.sortDescending?'descending':'ascending'):'none'}"><button type="button" class="btn btn-outline btn-sm" onclick="IntradayModule.sortBy('${key}')">${title}${active?(this.state.sortDescending?' ↓':' ↑'):''}</button></th>`;
+                                }).join('')}
                             </tr>
                         </thead>
                         <tbody id="intradayTableBody">
@@ -532,7 +451,14 @@ const IntradayModule = {
 
         let html = '';
 
-        tree.forEach(prod => {
+        const sorted=rows=>[...rows].sort((a,b)=>{
+            const x=a[this.state.sortKey],y=b[this.state.sortKey];
+            if(x==null || x==='-') return y==null||y==='-'?0:1;
+            if(y==null || y==='-') return -1;
+            const cmp=typeof x==='string'?x.localeCompare(y,undefined,{numeric:true}):x-y;
+            return this.state.sortDescending?-cmp:cmp;
+        });
+        sorted(tree).forEach(prod => {
             const isProdOpen = !!this.state.expandedNodes[prod.id];
             html += `
                 <tr class="tree-row-product" style="background: var(--bg-surface-subtle); font-weight: 700;">
@@ -563,7 +489,7 @@ const IntradayModule = {
             `;
 
             if (isProdOpen && prod.children) {
-                prod.children.forEach(ch => {
+                sorted(prod.children).forEach(ch => {
                     const isChOpen = !!this.state.expandedNodes[ch.id];
                     html += `
                         <tr class="tree-row-channel" style="background: var(--bg-surface);">
@@ -594,7 +520,7 @@ const IntradayModule = {
                     `;
 
                     if (isChOpen && ch.children) {
-                        ch.children.forEach(cmp => {
+                        sorted(ch.children).forEach(cmp => {
                             const isChecked = cmp.status === 'ON';
                             html += `
                                 <tr class="tree-row-campaign" data-campaign-id="${this.escapeHtml(cmp.id)}">
@@ -637,6 +563,11 @@ const IntradayModule = {
         return html;
     },
 
+    sortBy(key) {
+        this.state.sortDescending=this.state.sortKey===key?!this.state.sortDescending:true;
+        this.state.sortKey=key;
+        this.updateDynamicBodyDom(this.getDisplayReport());
+    },
     toggleNode(nodeId) {
         this.state.expandedNodes[nodeId] = !this.state.expandedNodes[nodeId];
         const tbody = document.getElementById('intradayTableBody');
@@ -677,12 +608,40 @@ const IntradayModule = {
         this.loadReport({ silent: true });
     },
 
+    async campaignPicker(details) {
+        const panel=details.querySelector('div'), product=this.state.filterProduct;
+        panel.textContent='Đang tải…';
+        try{
+            const {items}=await PandaWindApi.request('/api/v1/intraday/campaign-options'+PandaWindApi.buildQuery({product}));
+            if(product!==this.state.filterProduct || !panel.isConnected)return;
+            panel.innerHTML='<label>Tìm campaign <input type="search"></label><div style="max-height:220px;overflow:auto"></div><button type="button" data-all>All</button> <button type="button" data-apply>Apply</button>';
+            const choices=panel.querySelector('div'),selected=new Set(this.state.campaigns);
+            const draw=()=>{
+                const term=panel.querySelector('input').value.toLowerCase();
+                choices.replaceChildren();
+                for(const item of items.filter(c=>(c.name+' '+c.externalId+' '+c.id).toLowerCase().includes(term))){
+                    const label=document.createElement('label'),check=document.createElement('input');
+                    label.style.display='block';check.type='checkbox';check.checked=selected.has(item.id);
+                    check.onchange=()=>check.checked?selected.add(item.id):selected.delete(item.id);
+                    label.append(check,item.name+' · '+item.externalId);choices.append(label);
+                }
+            };
+            panel.querySelector('input').oninput=draw;
+            panel.querySelector('[data-all]').onclick=()=>{selected.clear();draw();};
+            panel.querySelector('[data-apply]').onclick=()=>{this.state.campaigns=[...selected];details.open=false;details.querySelector('summary').textContent='Campaigns ('+(selected.size||'All')+')';this.loadReport({silent:true});};
+            draw();
+        }catch(e){panel.textContent=e.message;}
+    },
     selectProductPill(prodId) {
-        this.state.filterProduct = prodId;
+        const products = new Set(this.state.filterProduct.split(',').filter(id=>id!=='All'));
+        if(prodId==='All') products.clear();
+        else if(products.has(prodId)) products.delete(prodId);
+        else products.add(prodId);
+        this.state.filterProduct = [...products].join(',') || 'All';
         if (prodId !== 'All') {
             this.state.expandedNodes[prodId] = true;
         }
-        this.syncProductHeaderAndPills(prodId);
+        this.syncProductHeaderAndPills(this.state.filterProduct);
         this.loadReport({ silent: true });
     },
 
@@ -695,13 +654,13 @@ const IntradayModule = {
             const prod = window.PANDAWIND_DATA.products.find(p => p.id === prodId);
             label.textContent = prodId === 'All'
                 ? 'Tất cả sản phẩm (All)'
-                : (prod ? `${prod.code} - ${prod.name.split('-')[0].trim()}` : prodId);
+                : (prod ? `${prod.id} - ${prod.name.split('-')[0].trim()}` : prodId);
         }
         const pillsWrap = document.getElementById('intradayProductPills');
         if (pillsWrap) {
             pillsWrap.querySelectorAll('.badge').forEach(b => {
                 const txt = b.textContent.trim();
-                b.className = `badge ${txt === prodId ? 'badge-info' : 'badge-neutral'}`;
+                b.className = `badge ${prodId.split(',').includes(txt) ? 'badge-info' : 'badge-neutral'}`;
             });
         }
         if (window.App && typeof window.App.updateBreadcrumb === 'function') {
@@ -713,6 +672,7 @@ const IntradayModule = {
         this.state.filterDate = '';
         this.state.filterDivision = 'All';
         this.state.filterProduct = 'All';
+        this.state.campaigns = [];
         this.state.filterChannel = 'All';
         this.state.filterMarketer = 'All';
         this.state.filterCountry = 'All';
@@ -722,11 +682,15 @@ const IntradayModule = {
         this.loadReport({ resetToolbar: true });
     },
 
+    reportRequestId: 0,
+
     async loadReport(options = {}) {
         if (!window.PandaWindApi) return;
+        const requestId = ++this.reportRequestId;
         try {
             this.state.isLoading = true;
             const data = await window.PandaWindApi.getIntradayReport(this.getFilterParams());
+            if (requestId !== this.reportRequestId) return;
             this.reportData = data;
             this._lastFetchAt = Date.now();
             this.ensureAutoExpand(data);
@@ -762,13 +726,37 @@ const IntradayModule = {
                 this.flashRealtimeTargets(options.flashCampaignIds, options.flashTheme || 'green');
             }
         } catch (err) {
-            this.state.lastError = err.message;
+            if (requestId === this.reportRequestId) { this.state.lastError = err.message; this.reportData = null; const body = document.getElementById('intradayDynamicBody'); if(body) body.textContent = err.message; }
             // Keep existing fallback render cleanly
         } finally {
-            this.state.isLoading = false;
+            if (requestId === this.reportRequestId) this.state.isLoading = false;
         }
     },
 
+    async exportView(action) {
+        try{
+            const tables=ReportExport.tables(document.getElementById('intradayTableWrap'));
+            if(action==='excel') ReportExport.excel(tables,'Intraday');
+            else if(action==='copy') {await ReportExport.copy(tables);App.showToast('Đã sao chép cho Google Sheets.','success');}
+            else {
+                const options=await PandaWindApi.request('/api/v1/reports/options');
+                const url=await ReportExport.googleSheet(tables,'Intraday',options.sheetsClientId);
+                const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.textContent='Mở Google Sheet đã tạo';
+                document.getElementById('intradayTableWrap').before(link);
+            }
+        }catch(e){App.showToast(e.message,'danger');}
+    },
+    columnPicker(label,start,names){
+        return `<details><summary>${label}</summary>${names.map((name,i)=>`<label><input type="checkbox" ${this.state.hiddenColumns.includes(start+i)?'':'checked'} onchange="IntradayModule.toggleColumn(${start+i},this.checked)">${name} </label>`).join('')}</details>`;
+    },
+    columnStyles(){
+        return this.state.hiddenColumns.map(i=>`#intradayTableWrap tr > :nth-child(${i}){display:none}`).join('\n');
+    },
+    toggleColumn(i,visible){
+        this.state.hiddenColumns=this.state.hiddenColumns.filter(c=>c!==i);
+        if(!visible) this.state.hiddenColumns.push(i);
+        document.getElementById('intradayColumnStyles').textContent=this.columnStyles();
+    },
     updateDynamicBodyDom(report) {
         const bodyEl = document.getElementById('intradayDynamicBody');
         if (!bodyEl) return;
@@ -778,7 +766,9 @@ const IntradayModule = {
         const prevTop = oldWrap ? oldWrap.scrollTop : 0;
         const prevLeft = oldWrap ? oldWrap.scrollLeft : 0;
 
+        const opened=Array.from(bodyEl.querySelectorAll('.filter-toolbar details')).map(d=>d.open);
         bodyEl.innerHTML = this.renderDynamicBody(report);
+        bodyEl.querySelectorAll('.filter-toolbar details').forEach((d,i)=>d.open=!!opened[i]);
 
         const newWrap = document.getElementById('intradayTableWrap');
         if (newWrap) {
@@ -829,7 +819,7 @@ const IntradayModule = {
             const url = window.PandaWindApi.getExportCsvUrl(params);
             const link = document.createElement('a');
             link.href = url;
-            link.download = `PandaWind_Intraday_Report_${config.currency}.csv`;
+            link.download = `MktPro_Intraday_Report_${config.currency}.csv`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -851,7 +841,7 @@ const IntradayModule = {
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `PandaWind_Intraday_Offline_${new Date().toISOString().slice(0, 10)}.csv`;
+        link.download = `MktPro_Intraday_Offline_${new Date().toISOString().slice(0, 10)}.csv`;
         link.click();
         App.showToast('Đã xuất file CSV (chế độ Offline)!', 'success');
     },

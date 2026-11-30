@@ -42,20 +42,17 @@ $jsFiles = @(
     "js\api.js",
     "js\charts.js",
     "js\modules\intraday.js",
-    "js\modules\cutoff.js",
-    "js\modules\cohort.js",
-    "js\modules\channel.js",
-    "js\modules\productMetrics.js",
-    "js\modules\compareVersion.js",
     "js\modules\templates.js",
     "js\modules\tactics.js",
     "js\modules\packages.js",
     "js\modules\creatives.js",
-    "js\modules\monetization.js",
-    "js\modules\business.js",
     "js\modules\admin.js",
     "js\modules\dataManagement.js",
     "js\modules\realtimeEngine.js",
+    "js\reportExport.js",
+    "js\listPager.js",
+    "js\modules\aperoReportTables.js",
+    "js\modules\liveReports.js",
     "js\app.js"
 )
 
@@ -72,22 +69,9 @@ foreach ($relPath in $jsFiles) {
 }
 
 # Append bootstrap runner and closing tags
-[void]$sb.Append(@"
-<script>
-    function runInit() {
-        if (window.App && typeof window.App.init === 'function') {
-            window.App.init();
-        }
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', runInit);
-    } else {
-        runInit();
-    }
-</script>
-</body>
-</html>
-"@)
+$runnerPos = $indexHtml.LastIndexOf('<script>')
+if ($runnerPos -le $scriptPos) { throw "Cannot find bootstrap runner" }
+[void]$sb.Append($indexHtml.Substring($runnerPos))
 
 # Write output file
 $outputPath = "$baseDir\MKTPRO_APP.html"

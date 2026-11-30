@@ -1,3 +1,4 @@
+import { reviewCreative } from '../services/creativeReview.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { pool } from '../db/pool.js';
@@ -15,6 +16,13 @@ function timeAgoLabel(dt: Date | string): string {
 }
 
 function mapCreativeRow(r: Record<string, unknown>) {
+    const reason = (value: unknown) => {
+        if (String(r.storage_path).startsWith('seed://')) return 'Bản ghi chỉ có metadata, chưa kiểm tra được nội dung.';
+        if (!value || ['Compliance verified by AI audio & visual check','Meta AI Safe for App Promotion',
+            'Simulated weapon or policy risk flagged by pre-check model','Requires manual compliance review before scaling'].includes(String(value)))
+            return 'Chưa có kết quả đọc nội dung. Chọn Re-check AI Policy để kiểm tra file gốc.';
+        return String(value);
+    };
     return {
         id: r.id,
         title: r.title,
@@ -24,46 +32,27 @@ function mapCreativeRow(r: Record<string, unknown>) {
         posterGradient: r.poster_gradient,
         type: r.media_type || 'VIDEO',
         visibility: r.visibility || 'PUBLIC',
-        duration: r.duration_label || '00:15',
-        format: r.aspect_ratio || '9:16',
-        resolution: `${r.width || 1080}x${r.height || 1920}`,
-        size: r.size_label || '1.50 MB',
+        duration: r.duration_label || '—',
+        format: r.aspect_ratio || '—',
+        resolution: r.width && r.height ? `${r.width}x${r.height}` : '—',
+        size: r.size_label || '—',
         product: r.product_id,
         angle: r.angle_code || 'General',
         language: r.language_code || 'English',
+        tags: r.tags || [],
+        updatedAt: r.updated_at,
         target: r.market_target ? `Market Targets: ${r.market_target}` : 'Market Targets: Global',
         marketTarget: r.market_target || 'Global',
         tiktokPolicy: r.tiktok_policy || 'Passed',
-        tiktokPolicyReason: r.tiktok_policy_reason || 'Verified',
+        tiktokPolicyReason: reason(r.tiktok_policy_reason),
         metaPolicy: r.meta_policy || 'Approved',
-        metaPolicyReason: r.meta_policy_reason || 'Meta AI Safe',
+        metaPolicyReason: reason(r.meta_policy_reason),
         googlePolicy: r.google_policy || 'Approved',
         youtubeVideoId: r.youtube_video_id || null,
         campaignSuccess: Number(r.campaign_success_count || 0),
         campaignFailed: Number(r.campaign_failed_count || 0),
-        creator: r.creator_name || 'Đồng Quỳnh Trang',
+        creator: r.creator_name || '—',
         updatedAgo: r.updated_at ? timeAgoLabel(r.updated_at as Date) : 'Vừa xong'
-    };
-}
-
-function evaluateAiPolicy(fileName: string, angleCode?: string) {
-    const lower = `${fileName} ${angleCode || ''}`.toLowerCase();
-    const hasRisk = ['weapon', 'explosive', 'gamble', 'ban', 'violation'].some(k => lower.includes(k));
-    if (hasRisk) {
-        return {
-            tiktokPolicy: 'Check failed',
-            tiktokReason: 'Simulated weapon or policy risk flagged by pre-check model',
-            metaPolicy: 'Review',
-            metaReason: 'Requires manual compliance review before scaling',
-            googlePolicy: 'Review'
-        };
-    }
-    return {
-        tiktokPolicy: 'Passed',
-        tiktokReason: 'Compliance verified by AI audio & visual check',
-        metaPolicy: 'Approved',
-        metaReason: 'Meta AI Safe for App Promotion',
-        googlePolicy: 'Approved'
     };
 }
 
@@ -85,7 +74,7 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
             search?: string;
         };
     }>('/api/v1/creatives', async (req) => {
-        const { rows } = await pool.query(`SELECT * FROM creatives ORDER BY created_at DESC`);
+        const { rows } = await pool.query(`SELECT * FROM creatives WHERE visibility='PUBLIC' OR creator_id=$1 OR $2='admin' ORDER BY created_at DESC`, [req.identity.id,req.identity.role]);
         const allItems = rows.map(mapCreativeRow);
 
         let items = allItems;
@@ -111,7 +100,7 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
         const totalSuccess = allItems.reduce((s, x) => s + x.campaignSuccess, 0);
         const totalFailed = allItems.reduce((s, x) => s + x.campaignFailed, 0);
         const totalRuns = totalSuccess + totalFailed;
-        const approvalRate = totalRuns > 0 ? `${((totalSuccess / totalRuns) * 100).toFixed(2)}%` : '100.00%';
+        const approvalRate = totalRuns > 0 ? `${((totalSuccess / totalRuns) * 100).toFixed(2)}%` : '—';
 
         return {
             ok: true,
@@ -136,7 +125,9 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
 
         const fileName = String(meta.fileName || meta.title || `creative_${Date.now()}.mp4`).trim();
         const title = String(meta.title || fileName).trim();
-        const productId = String(meta.productId || 'AIP922').trim().toUpperCase();
+        const productId = String(meta.productId || '').trim().toUpperCase();
+        if (!productId || !(await pool.query('SELECT 1 FROM products WHERE id=$1',[productId])).rowCount)
+            return reply.code(400).send({error:'Chọn sản phẩm đã khai báo.'});
         const angleCode = String(meta.angleCode || 'Transformation').trim();
         const languageCode = String(meta.languageCode || 'English').trim();
         const marketTarget = String(meta.marketTarget || 'US / Tier 1').trim();
@@ -148,13 +139,13 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
         let storagePath = `seed://${fileName}`;
         let publicUrl: string | null = null;
         let mediaType: 'VIDEO' | 'IMAGE' = 'VIDEO';
-        let durationSec = 15;
-        let durationLabel = '00:15';
-        let width = 1080;
-        let height = 1920;
-        let aspectRatio = '9:16';
-        let sizeLabel = '1.85 MB';
-        let fileSizeBytes = Number(meta.sizeBytes || 1939865);
+        let durationSec = 0;
+        let durationLabel = '—';
+        let width = 0;
+        let height = 0;
+        let aspectRatio = '—';
+        let sizeLabel = '—';
+        let fileSizeBytes = Number(meta.sizeBytes || 0);
 
         if (isBinary) {
             const buf = req.body as Buffer;
@@ -178,7 +169,7 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
         }
 
         const policy = autoCheck
-            ? evaluateAiPolicy(fileName, angleCode)
+            ? await reviewCreative(storagePath, mediaType)
             : {
                 tiktokPolicy: 'Review',
                 tiktokReason: 'Skipped auto-check',
@@ -197,17 +188,18 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
                 width, height, aspect_ratio, size_label, file_size_bytes,
                 product_id, angle_code, language_code, market_target,
                 tiktok_policy, tiktok_policy_reason, meta_policy, meta_policy_reason, google_policy,
-                youtube_video_id, creator_id, creator_name
+                youtube_video_id, creator_id, creator_name,tags
              ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,'TrangDQ',$27
-             ) RETURNING *`,
+                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$29,$27,$28)
+             RETURNING *`,
             [
                 id, title, fileName, sha256Hash, storagePath, publicUrl,
                 gradient, mediaType, visibility, durationSec, durationLabel,
                 width, height, aspectRatio, sizeLabel, fileSizeBytes,
                 productId, angleCode, languageCode, marketTarget,
                 policy.tiktokPolicy, policy.tiktokReason, policy.metaPolicy, policy.metaReason, policy.googlePolicy,
-                youtubeVideoId, String(meta.creatorName || 'Đồng Quỳnh Trang')
+                youtubeVideoId, req.identity.name,
+                [...new Set(String(meta.tags || '').split(',').map(t=>t.trim()).filter(Boolean))], req.identity.id
             ]
         );
 
@@ -218,14 +210,14 @@ export async function creativeRoutes(app: FastifyInstance): Promise<void> {
         '/api/v1/creatives/recheck-policy',
         async (req) => {
             const ids = Array.isArray(req.body?.creativeIds) ? req.body.creativeIds : [];
-            const { rows } = ids.length > 0
-                ? await pool.query('SELECT id, file_name, angle_code FROM creatives WHERE id = ANY($1::varchar[])', [ids])
-                : await pool.query('SELECT id, file_name, angle_code FROM creatives');
+            const { rows } = await pool.query(`SELECT id,storage_path,media_type FROM creatives
+                WHERE (cardinality($1::varchar[])=0 OR id=ANY($1)) AND
+                (visibility='PUBLIC' OR creator_id=$2 OR $3='admin')`,[ids,req.identity.id,req.identity.role]);
 
             let passedCount = 0;
             let flaggedCount = 0;
             for (const r of rows) {
-                const pol = evaluateAiPolicy(r.file_name, r.angle_code);
+                const pol = await reviewCreative(r.storage_path, r.media_type);
                 if (pol.metaPolicy === 'Approved') passedCount++;
                 else flaggedCount++;
 

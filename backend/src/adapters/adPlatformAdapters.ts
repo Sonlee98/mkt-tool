@@ -21,7 +21,7 @@ export interface AdAccountRow {
 export interface SyncAccountResult {
     accountId: string;
     channel: string;
-    mode: 'live_api' | 'server_sandbox';
+    mode: 'live_api' | 'server_sandbox' | 'skipped';
     updatedRows: number;
     spendDeltaTotal: number;
     revDeltaTotal: number;
@@ -161,8 +161,9 @@ export async function syncAdAccountById(accountId: string, overrideSource?: stri
 
     // Live API adapter path when real credentials are configured
     if (hasAccountLiveCredentials(acc)) {
+        const observedAt = new Date().toISOString();
         const liveItems = await fetchLivePlatformInsights(acc, tzNow.date, settings.exchangeRateVnd);
-        const res = await ingestMetricsBatch(liveItems, `${sourceLabel} [LIVE API]`);
+        const res = await ingestMetricsBatch(liveItems.filter(item => item.externalCampaignId).sort((a, b) => a.externalCampaignId!.localeCompare(b.externalCampaignId!)), `${sourceLabel} [LIVE API]`, { accountId: acc.id, observedAt, hour: tzNow.hour });
         await pool.query(`UPDATE ad_accounts SET last_sync_at = NOW() WHERE id = $1`, [acc.id]);
         return {
             accountId: acc.id,
@@ -176,6 +177,10 @@ export async function syncAdAccountById(accountId: string, overrideSource?: stri
         };
     }
 
+    if (!config.demoMetricsEnabled) {
+        return { accountId, channel: acc.channel, mode: 'skipped', updatedRows: 0, spendDeltaTotal: 0,
+            revDeltaTotal: 0, installsDeltaTotal: 0, apiNote: 'Chưa có credential và chế độ demo đang tắt.' };
+    }
     // Server Sandbox Adapter path when awaiting real API token
     const { rows: cmpRows } = await pool.query<{
         id: string;
@@ -186,7 +191,7 @@ export async function syncAdAccountById(accountId: string, overrideSource?: stri
     }>(
         `SELECT id, product_id, channel, name, countries
          FROM campaigns
-         WHERE status = 'ON' AND (ad_account_id = $1 OR channel = $2)
+         WHERE status = 'ON' AND ad_account_id = $1 AND channel = $2 AND is_demo
          ORDER BY RANDOM()
          LIMIT 2`,
         [acc.id, acc.channel]

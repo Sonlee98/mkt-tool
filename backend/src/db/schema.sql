@@ -66,6 +66,12 @@ CREATE INDEX IF NOT EXISTS idx_metrics_date_prod_chan
 CREATE INDEX IF NOT EXISTS idx_metrics_campaign_date
     ON intraday_hourly_metrics (campaign_id, metric_date);
 
+-- Older positive revenue is observable; an old zero can also be a spend-only import.
+ALTER TABLE intraday_hourly_metrics ADD COLUMN IF NOT EXISTS spend_reported BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE intraday_hourly_metrics ADD COLUMN IF NOT EXISTS installs_reported BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE intraday_hourly_metrics ADD COLUMN IF NOT EXISTS cohort_revenue_reported BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE intraday_hourly_metrics ADD COLUMN IF NOT EXISTS cutoff_revenue_reported BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS telemetry_logs (
     id BIGSERIAL PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -80,4 +86,15 @@ CREATE TABLE IF NOT EXISTS system_settings (
     key VARCHAR(64) PRIMARY KEY,
     value TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_campaign_provider_identity ON campaigns(ad_account_id, channel, external_campaign_id);
+CREATE TABLE IF NOT EXISTS ad_daily_snapshots (
+    campaign_id VARCHAR(64) NOT NULL REFERENCES campaigns(id),
+    metric_date DATE NOT NULL,
+    spend_vnd NUMERIC(18,2) NOT NULL,
+    installs INTEGER NOT NULL,
+    observed_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (campaign_id, metric_date)
 );

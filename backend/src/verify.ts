@@ -1,17 +1,19 @@
+import { verifyFetch } from './verifyHttp.js';
 import assert from 'node:assert/strict';
 
 const BASE_URL = process.env.VERIFY_BASE_URL || 'http://localhost:4000';
 
 async function getJson<T>(url: string): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`);
+    const resp = await verifyFetch(`${BASE_URL}${url}`);
     const data = await resp.json() as T;
     return { status: resp.status, data };
 }
 
 async function postJson<T>(url: string, body?: unknown): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`, {
+    const resp = await verifyFetch(`${BASE_URL}${url}`, {
         method: 'POST',
-        headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+        headers: { ...(body !== undefined ? {'Content-Type':'application/json'} : {}),
+            ...(url.startsWith('/api/v1/webhooks/') && process.env.VERIFY_WEBHOOK_SECRET ? {'x-webhook-secret':process.env.VERIFY_WEBHOOK_SECRET} : {}) },
         body: body !== undefined ? JSON.stringify(body) : undefined
     });
     const data = await resp.json() as T;
@@ -103,7 +105,7 @@ async function main() {
     console.log('✓ 6. CSV Import endpoint verified');
 
     // 7. Export CSV
-    const expResp = await fetch(`${BASE_URL}/api/v1/intraday/export.csv?product=AIP922`);
+    const expResp = await verifyFetch(`${BASE_URL}/api/v1/intraday/export.csv?product=AIP922`);
     assert.equal(expResp.status, 200);
     const expText = await expResp.text();
     assert.ok(expText.includes('AIP922') && expText.includes('Grand Total'));
@@ -120,7 +122,7 @@ async function main() {
 
     // 9. SSE Stream + Worker Trigger
     const sseController = new AbortController();
-    const sseResp = await fetch(`${BASE_URL}/api/v1/realtime/stream`, { signal: sseController.signal });
+    const sseResp = await verifyFetch(`${BASE_URL}/api/v1/realtime/stream`, { signal: sseController.signal });
     assert.equal(sseResp.status, 200);
     const reader = sseResp.body!.getReader();
     const decoder = new TextDecoder();
@@ -145,7 +147,7 @@ async function main() {
     console.log('✓ 9. SSE Realtime Stream & Worker Trigger verified');
 
     // 10. Static Frontend HTML served
-    const htmlResp = await fetch(`${BASE_URL}/`);
+    const htmlResp = await verifyFetch(`${BASE_URL}/`);
     assert.equal(htmlResp.status, 200);
     const htmlText = await htmlResp.text();
     assert.ok(htmlText.includes('PandaWind MktPro'));

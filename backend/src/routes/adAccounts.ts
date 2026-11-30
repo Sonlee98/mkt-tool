@@ -199,7 +199,7 @@ export async function adAccountRoutes(app: FastifyInstance): Promise<void> {
                 b.name.trim(),
                 b.channel.trim(),
                 (b.currency || 'USD').trim().toUpperCase(),
-                Number(b.balanceUsd ?? 10000),
+                Number(b.balanceUsd ?? 0),
                 tokenToSave,
                 JSON.stringify(nextConfig)
             ]

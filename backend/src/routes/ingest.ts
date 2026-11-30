@@ -36,20 +36,23 @@ function normalizeWebhookEvent(raw: Record<string, unknown>): MetricIngestItem {
 }
 
 function toGoogleSheetCsvUrl(rawUrl: string): string {
-    const trimmed = rawUrl.trim();
-    const docMatch = trimmed.match(/https:\/\/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-    if (!docMatch) return trimmed;
-    if (trimmed.includes('/export?') && trimmed.includes('format=csv')) return trimmed;
-    const gidMatch = trimmed.match(/[#&?]gid=(\d+)/);
-    const gid = gidMatch ? gidMatch[1] : '0';
-    return `https://docs.google.com/spreadsheets/d/${docMatch[1]}/export?format=csv&gid=${gid}`;
+    let url: URL;
+    try { url = new URL(rawUrl); } catch { throw Error('URL Google Sheets không hợp lệ.'); }
+    const doc = /^\/spreadsheets\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/.exec(url.pathname);
+    if (url.origin !== 'https://docs.google.com' || url.username || url.password || !doc)
+        throw Error('Chỉ nhận đường dẫn bảng tính trên docs.google.com.');
+    const gid = url.searchParams.get('gid') || new URLSearchParams(url.hash.slice(1)).get('gid') || '0';
+    if (!/^\d+$/.test(gid)) throw Error('Trang tính không hợp lệ.');
+    return 'https://docs.google.com/spreadsheets/d/' + doc[1] + '/export?format=csv&gid=' + gid;
+
 }
 
 export async function ingestRoutes(app: FastifyInstance): Promise<void> {
     // Standard Realtime Webhook Endpoint (protected by WEBHOOK_SECRET when configured)
     app.post<{ Params: { source: string }; Body: unknown }>('/api/v1/webhooks/:source', async (req, reply) => {
         const expectedSecret = config.webhookSecret || (await getAppSettings()).webhookSecret;
-        if (expectedSecret) {
+        if (!expectedSecret) return reply.code(503).send({error:'Webhook chưa được cấu hình.'});
+        {
             const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
             const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
             const customHeader = typeof req.headers['x-webhook-secret'] === 'string' ? req.headers['x-webhook-secret'].trim() : '';
@@ -149,33 +152,8 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
         }
 
         // Summary-style JSON fallback (e.g. { spendVnd, cutoffRevVnd, totalInstall } or { summary: {...} })
-        const sumObj = (obj.summary && typeof obj.summary === 'object' ? obj.summary : obj) as Record<string, unknown>;
-        if (sumObj.spendVnd !== undefined || sumObj.cutoffRevVnd !== undefined || sumObj.spendDeltaVnd !== undefined) {
-            if (sumObj.spendDeltaVnd !== undefined || sumObj.revDelta !== undefined) {
-                const res = await ingestMetricsBatch([normalizeWebhookEvent(sumObj)], 'JSON Payload Import');
-                return { ok: true, importedCount: res.updatedRows, ...res };
-            }
-            const current = await getIntradayReport();
-            const targetSpend = parseNumberSafe(sumObj.spendVnd, current.summary.spendVnd);
-            const targetCutoff = parseNumberSafe(sumObj.cutoffRevVnd, current.summary.cutoffRevVnd);
-            const targetInstalls = parseNumberSafe(sumObj.totalInstall ?? sumObj.installs, current.summary.totalInstall);
-            const spendDeltaVnd = Math.round(targetSpend - current.summary.spendVnd);
-            const cutoffDeltaVnd = Math.round(targetCutoff - current.summary.cutoffRevVnd);
-            const cohortDeltaVnd = Math.round(cutoffDeltaVnd * 0.85);
-            const installsDelta = Math.round(targetInstalls - current.summary.totalInstall);
-
-            const res = await ingestMetricsBatch([{
-                productId: 'AIP922',
-                channel: 'Facebook',
-                campaignId: 'cmp_928174102',
-                country: 'US',
-                spendDeltaVnd,
-                cohortRevDeltaVnd: cohortDeltaVnd,
-                cutoffRevDeltaVnd: cutoffDeltaVnd,
-                installsDelta
-            }], 'JSON Summary Sync');
-            return { ok: true, importedCount: res.updatedRows, ...res };
-        }
+        if (obj.summary || (!obj.campaignName && !obj.campaignId && !obj.campaign_id && !obj.externalCampaignId && !obj.campaign))
+            return reply.code(400).send({error:'Cần dữ liệu gắn với sản phẩm và chiến dịch cụ thể.'});
 
         const singleRes = await ingestMetricsBatch([normalizeWebhookEvent(obj)], 'JSON Payload Import');
         return { ok: true, importedCount: singleRes.updatedRows, ...singleRes };
@@ -193,13 +171,23 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
             });
         }
 
-        const csvUrl = toGoogleSheetCsvUrl(rawInputUrl);
-        await setSystemSetting('ggsheet_csv_url', rawInputUrl);
+        let csvUrl: string;
+        try { csvUrl = toGoogleSheetCsvUrl(rawInputUrl); } catch (e) { return reply.code(400).send({error:(e as Error).message}); }
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 10000);
         try {
-            const resp = await fetch(csvUrl, { signal: controller.signal });
+            let destination = new URL(csvUrl);
+            let resp = await fetch(destination, { signal: controller.signal, redirect:'manual' });
+            for (let hops=0; resp.status>=300 && resp.status<400 && hops<3; hops++) {
+                const location=resp.headers.get('location');
+                if (!location) break;
+                destination=new URL(location,destination);
+                if (destination.protocol!=='https:' || destination.port || destination.username || destination.password ||
+                    !(destination.hostname==='docs.google.com' || destination.hostname.endsWith('.googleusercontent.com')))
+                    return reply.code(400).send({error:'Đích chuyển hướng của bảng tính không hợp lệ.'});
+                resp=await fetch(destination,{signal:controller.signal,redirect:'manual'});
+            }
             if (!resp.ok) {
                 return reply.code(400).send({
                     ok: false,
@@ -215,6 +203,7 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
             }
             const items = parseCsvToMetrics(csvText);
             const result = await ingestMetricsBatch(items, 'Google Sheets Live Sync');
+            await setSystemSetting('ggsheet_csv_url', rawInputUrl);
             return { ok: true, importedCount: result.updatedRows, sheetUrl: rawInputUrl, csvUrl, ...result };
         } catch (err) {
             return reply.code(400).send({

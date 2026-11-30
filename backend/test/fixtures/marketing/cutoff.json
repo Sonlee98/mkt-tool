@@ -1,0 +1,27 @@
+{
+  "productId": "AIP922",
+  "source": "Fixture QA · dữ liệu giả lập",
+  "day": "2026-11-18",
+  "organicIncluded": true,
+  "feeRate": 0.02,
+  "rows": [
+    {
+      "country": "US",
+      "channel": "Facebook",
+      "spendVnd": 100000,
+      "revenueVnd": 130000
+    },
+    {
+      "country": "VN",
+      "channel": "Google Ads",
+      "spendVnd": 50000,
+      "revenueVnd": 55000
+    },
+    {
+      "country": "VN",
+      "channel": "Organic",
+      "spendVnd": 0,
+      "revenueVnd": 15000
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import type { LaunchPackageBundle } from '../adapters/bulkLaunchAdapters.js';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
@@ -138,10 +139,15 @@ export async function validatePackageInput(input: PackageValidationInput): Promi
     return { channel, errors };
 }
 
+export function facebookCacheChannel(mediaType: string, live: boolean) {
+    return 'Facebook' + (mediaType === 'IMAGE' ? 'Image' : '') + (live ? 'Live' : '');
+}
+
 export interface CreativeRow {
     id: string;
     title: string;
     file_name: string;
+    media_type: 'IMAGE' | 'VIDEO';
     sha256_hash: string;
     storage_path: string;
     public_url: string | null;
@@ -173,6 +179,7 @@ export interface PlannedJobSpec {
     dailyBudgetUsd: number;
     budgetCurrency: string;
     executionMode: 'live_api' | 'server_sandbox';
+    snapshot: { bundle: LaunchPackageBundle; exchangeRate: number; accountCurrency: string; dailyBudgetVnd: number };
     cacheHits: number;
     uploadsNeeded: number;
 }
@@ -258,7 +265,7 @@ function renderCampaignName(params: {
     return rendered.slice(0, maxLen);
 }
 
-export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: string[]): Promise<BulkLaunchPlan> {
+export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: string[], actor?: {id:string|null;role:string}): Promise<BulkLaunchPlan> {
     const uniqueCreativeIds = Array.from(new Set(creativeIds.map(id => id.trim()).filter(Boolean)));
     const uniquePackageIds = Array.from(new Set(packageIds.map(id => id.trim()).filter(Boolean)));
 
@@ -272,16 +279,16 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
     const settings = await getAppSettings();
 
     const { rows: crRows } = await pool.query<CreativeRow>(
-        `SELECT id, title, file_name, sha256_hash, storage_path, public_url,
+        `SELECT id, title, file_name, media_type, sha256_hash, storage_path, public_url,
                 product_id, angle_code, language_code, market_target,
                 tiktok_policy, meta_policy, google_policy, youtube_video_id
          FROM creatives
-         WHERE id = ANY($1::varchar[])`,
-        [uniqueCreativeIds]
+         WHERE id = ANY($1::varchar[]) AND (visibility='PUBLIC' OR creator_id=$2 OR $3='admin')`,
+        [uniqueCreativeIds,actor?.id ?? null,actor?.role ?? 'viewer']
     );
     const creativeMap = new Map(crRows.map(c => [c.id, c]));
     const orderedCreatives = uniqueCreativeIds.map(id => creativeMap.get(id)).filter((c): c is CreativeRow => Boolean(c));
-    if (orderedCreatives.length === 0) {
+    if (orderedCreatives.length !== uniqueCreativeIds.length) {
         throw new Error('Không tìm thấy các Creative đã chọn trong hệ thống.');
     }
 
@@ -289,6 +296,8 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
         package_id: string;
         package_name: string;
         channel: string;
+        bundle: LaunchPackageBundle;
+        account_currency: string;
         naming_template: string;
         ad_account_id: string;
         ad_account_name: string;
@@ -307,6 +316,10 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
                 p.channel,
                 p.naming_template,
                 p.ad_account_id,
+                jsonb_build_object('packageId', p.id, 'packageName', p.name, 'channel', p.channel,
+                    'tacticIds', p.tactic_ids, 'appTemplate', to_jsonb(app), 'pageTemplate', to_jsonb(pg),
+                    'campaignTemplate', to_jsonb(cam), 'adTemplate', to_jsonb(ad)) AS bundle,
+                acc.currency AS account_currency,
                 acc.name AS ad_account_name,
                 acc.access_token,
                 acc.api_config,
@@ -321,6 +334,8 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
          JOIN ad_accounts acc ON acc.id = p.ad_account_id
          JOIN app_templates app ON app.id = p.app_template_id
          JOIN campaign_templates cam ON cam.id = p.campaign_template_id
+         JOIN ad_templates ad ON ad.id = p.ad_template_id
+         LEFT JOIN page_templates pg ON pg.id = p.page_template_id
          WHERE p.id = ANY($1::varchar[])`,
         [uniquePackageIds]
     );
@@ -403,6 +418,9 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
                 ? 'live_api'
                 : 'server_sandbox';
 
+        if (executionMode === 'server_sandbox' && !config.testFixtures) {
+            throw new Error('Cần kết nối tài khoản quảng cáo thật trước khi tạo chiến dịch.');
+        }
         const ytPoolScope = (pkg.api_config?.youtube_channel_id as string) || 'yt_pandawind_uac_pool_01';
 
         let pkgAdGroups = 0;
@@ -428,7 +446,7 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
             let jobUploadsNeeded = 0;
             for (const cr of slice) {
                 if (ch === 'Facebook') {
-                    const cacheKey = `Facebook|${pkg.ad_account_id}|${cr.sha256_hash}`;
+                    const cacheKey = `${facebookCacheChannel(cr.media_type, executionMode === 'live_api')}|${pkg.ad_account_id}|${cr.sha256_hash}`;
                     if (cacheSet.has(cacheKey) || uniqueUploadsNeeded.has(cacheKey)) {
                         jobCacheHits++;
                         mediaCacheHitCount++;
@@ -438,8 +456,8 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
                         mediaUploadNeededCount++;
                     }
                 } else {
-                    const ytKey = `YouTube|${ytPoolScope}|${cr.sha256_hash}`;
-                    if (cr.youtube_video_id || cacheSet.has(ytKey) || uniqueYoutubeUploadsNeeded.has(ytKey)) {
+                    const ytKey = `${executionMode === 'live_api' ? 'YouTubeLive' : 'YouTube'}|${ytPoolScope}|${cr.sha256_hash}`;
+                    if ((cr.youtube_video_id && !(executionMode === 'live_api' && cr.youtube_video_id.startsWith('yt_seed_'))) || cacheSet.has(ytKey) || uniqueYoutubeUploadsNeeded.has(ytKey)) {
                         jobCacheHits++;
                         mediaCacheHitCount++;
                     } else {
@@ -477,6 +495,7 @@ export async function buildBulkLaunchPlan(creativeIds: string[], packageIds: str
                 dailyBudgetUsd,
                 budgetCurrency: pkg.budget_currency,
                 executionMode,
+                snapshot: { bundle: pkg.bundle, accountCurrency: pkg.account_currency, dailyBudgetVnd, exchangeRate: settings.exchangeRateVnd },
                 cacheHits: jobCacheHits,
                 uploadsNeeded: jobUploadsNeeded
             });

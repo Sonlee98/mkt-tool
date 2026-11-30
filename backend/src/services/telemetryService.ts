@@ -14,9 +14,10 @@ export async function getAppSettings(): Promise<AppSettings> {
         `SELECT key, value FROM system_settings WHERE key IN ('exchange_rate_vnd', 'platform_fee_rate', 'ggsheet_csv_url', 'webhook_secret')`
     );
     const map = new Map(rows.map(r => [r.key, r.value]));
+    const fee = Number.parseFloat(map.get('platform_fee_rate') || '');
     return {
         exchangeRateVnd: Number(map.get('exchange_rate_vnd')) || config.exchangeRateVnd,
-        platformFeeRate: Number(map.get('platform_fee_rate')) || config.platformFeeRate,
+        platformFeeRate: fee >= 0 && fee <= 1 ? fee : config.platformFeeRate,
         ggsheetCsvUrl: map.get('ggsheet_csv_url') || '',
         webhookSecret: map.get('webhook_secret') || ''
     };

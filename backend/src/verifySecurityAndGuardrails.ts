@@ -1,3 +1,4 @@
+import { verifyFetch } from './verifyHttp.js';
 import assert from 'node:assert/strict';
 import { pool } from './db/pool.js';
 import { decryptSecret } from './utils/cryptoVault.js';
@@ -5,7 +6,7 @@ import { decryptSecret } from './utils/cryptoVault.js';
 const BASE_URL = process.env.VERIFY_BASE_URL || 'http://localhost:4000';
 
 async function getJson<T>(url: string): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`);
+    const resp = await verifyFetch(`${BASE_URL}${url}`);
     const data = await resp.json() as T;
     return { status: resp.status, data };
 }
@@ -15,7 +16,7 @@ async function postJson<T>(
     body?: unknown,
     headers?: Record<string, string>
 ): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`, {
+    const resp = await verifyFetch(`${BASE_URL}${url}`, {
         method: 'POST',
         headers: {
             ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),

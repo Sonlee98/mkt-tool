@@ -99,6 +99,8 @@ function mapPageTemplateRow(r: Record<string, unknown>) {
         pageId: r.page_id,
         instagramActorId: r.instagram_actor_id || null,
         appTemplateId: r.app_template_id || null,
+        productId: r.product_id || null,
+        updatedDate: new Date(String(r.updated_at || r.created_at)).toISOString().slice(0,10),
         appTemplate: r.app_template_name || r.app_template_id || '-',
         status: r.status || 'Active',
         date: r.created_at ? new Date(String(r.created_at)).toISOString().slice(0, 10) : ''
@@ -112,7 +114,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
             pool.query('SELECT * FROM campaign_templates ORDER BY created_at DESC'),
             pool.query('SELECT * FROM ad_templates ORDER BY created_at DESC'),
             pool.query(
-                `SELECT p.*, a.name AS app_template_name
+                `SELECT p.*, a.product_id,a.name AS app_template_name
                  FROM page_templates p
                  LEFT JOIN app_templates a ON a.id = p.app_template_id
                  ORDER BY p.created_at DESC`
@@ -167,7 +169,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
 
         if (type === 'page') {
             const { rows } = await pool.query(
-                `SELECT p.*, a.name AS app_template_name
+                `SELECT p.*, a.product_id,a.name AS app_template_name
                  FROM page_templates p
                  LEFT JOIN app_templates a ON a.id = p.app_template_id
                  ORDER BY p.created_at DESC`
@@ -190,7 +192,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
             if (type === 'application') {
                 const name = String(b.name || '').trim();
                 const channel = normalizeGeneralChannel(String(b.channel || 'Facebook'));
-                const productId = String(b.productId || 'AIP922').trim().toUpperCase();
+                const productId = String(b.productId || '').trim().toUpperCase();
                 const platformAppId = String(b.platformAppId || b.appId || '').trim();
                 const bundleId = String(b.bundleId || platformAppId || 'com.pandawind.app').trim();
                 const storeType = String(b.storeType || 'GOOGLE_PLAY').trim();
@@ -207,7 +209,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                     `INSERT INTO app_templates (id, name, channel, product_id, store_type, platform_app_id, bundle_id, store_url, link_status, created_by)
                      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'Linked',$9)
                      RETURNING *`,
-                    [id, name, channel, productId, storeType, platformAppId, bundleId, storeUrl, String(b.createdBy || 'HoangNC')]
+                    [id, name, channel, productId, storeType, platformAppId, bundleId, storeUrl, req.identity.id || req.identity.name]
                 );
                 return { ok: true, item: mapAppRow(rows[0]) };
             }
@@ -219,6 +221,12 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                 const budgetCurrency = String(b.budgetCurrency || (channel === 'Facebook' ? 'VND' : 'USD')).toUpperCase();
                 const adGroupVolume = Math.min(50, Math.max(1, Number(b.adGroupVolume ?? 1)));
                 const creativeVolume = Math.min(50, Math.max(1, Number(b.creativeVolume ?? 1)));
+                const extras = (b.platformExtras || {}) as Record<string, unknown>;
+                const start = extras.startTime, end = extras.endTime;
+                if ([start,end].some(v => v != null && (typeof v !== 'string' || !Number.isFinite(Date.parse(v))))
+                    || (start && end && Date.parse(String(end)) <= Date.parse(String(start)))) {
+                    return reply.code(400).send({error:'Khoảng thời gian chạy campaign không hợp lệ.'});
+                }
 
                 if (!name || !Number.isFinite(budgetAmount) || budgetAmount <= 0) {
                     return reply.code(400).send({ ok: false, error: 'Thiếu tên Campaign Template hoặc ngân sách không hợp lệ.' });
@@ -264,7 +272,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                         String(b.attributionWindow || '1-day click'),
                         Boolean(b.isAiMedia),
                         JSON.stringify(b.platformExtras || {}),
-                        String(b.createdBy || 'HoangNC')
+                        req.identity.id || req.identity.name
                     ]
                 );
                 return { ok: true, item: mapCampaignTemplateRow(rows[0]) };
@@ -284,8 +292,8 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                             groups: [{
                                 group_index: 1,
                                 theme_name: 'Default',
-                                headlines: Array.isArray(b.headlines) ? b.headlines : [String(b.headline || 'AI Video App'), 'Create Videos Fast'],
-                                descriptions: Array.isArray(b.descriptions) ? b.descriptions : [String(b.description || 'Create amazing AI videos with one tap. Download today!')]
+                                headlines: Array.isArray(b.headlines) ? b.headlines : [String(b.headline || '')].filter(Boolean),
+                                descriptions: Array.isArray(b.descriptions) ? b.descriptions : [String(b.description || '')].filter(Boolean)
                             }]
                         };
                     } else {
@@ -317,7 +325,7 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                         String(b.format || (channel === 'Google Ads' ? 'UAC Multi-Asset' : 'Single Video (9:16)')),
                         String(b.ctaType || 'INSTALL_MOBILE_APP'),
                         JSON.stringify(copyPayload),
-                        String(b.createdBy || 'TrangDQ')
+                        req.identity.id || req.identity.name
                     ]
                 );
                 return { ok: true, item: mapAdTemplateRow(rows[0]) };
@@ -327,10 +335,12 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
                 const name = String(b.name || '').trim();
                 const pageId = String(b.pageId || '').trim();
                 const appTemplateId = b.appTemplateId ? String(b.appTemplateId) : null;
-                if (!name || !pageId) {
+                if (!name || !pageId || !appTemplateId) {
                     return reply.code(400).send({ ok: false, error: 'Thiếu Page Name hoặc Page ID.' });
                 }
 
+                if(!(await pool.query("SELECT 1 FROM app_templates WHERE id=$1 AND channel='Facebook'",[appTemplateId])).rowCount)
+                    return reply.code(400).send({error:'Cần một App Template Facebook hợp lệ.'});
                 const id = makeId('page');
                 const { rows } = await pool.query(
                     `INSERT INTO page_templates (id, name, channel, page_id, instagram_actor_id, app_template_id, status)
@@ -350,6 +360,13 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
         async (req, reply) => {
             const { type, id } = req.params;
             const b = req.body || {};
+            if(type==='page'){
+                const name=String(b.name||'').trim(),pageId=String(b.pageId||'').trim();
+                if(!name || !pageId || !b.appTemplateId) return reply.code(400).send({error:'Thiếu tên, Page ID hoặc App Template.'});
+                const {rows}=await pool.query(`UPDATE page_templates SET name=$2,page_id=$3,app_template_id=$4,updated_at=now()
+                    WHERE id=$1 AND EXISTS(SELECT 1 FROM app_templates WHERE id=$4 AND channel='Facebook') RETURNING *`,[id,name,pageId,b.appTemplateId]);
+                return rows[0]?{ok:true,item:mapPageTemplateRow(rows[0])}:reply.code(404).send({error:'Không tìm thấy page hoặc app phù hợp.'});
+            }
             if (type.toLowerCase() === 'campaign' && b.budgetAmount !== undefined) {
                 const { rows } = await pool.query(
                     `UPDATE campaign_templates
@@ -373,4 +390,10 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
             return reply.code(400).send({ ok: false, error: 'Không hỗ trợ cập nhật trường yêu cầu.' });
         }
     );
+    app.delete<{Params:{id:string}}>('/api/v1/templates/page/:id',async(req,reply)=>{
+        try{
+            const r=await pool.query('DELETE FROM page_templates WHERE id=$1',[req.params.id]);
+            return r.rowCount?{ok:true}:reply.code(404).send({error:'Không tìm thấy Page Template.'});
+        }catch(e){if((e as {code:string}).code==='23503')return reply.code(409).send({error:'Page Template đang được Package sử dụng.'});throw e;}
+    });
 }

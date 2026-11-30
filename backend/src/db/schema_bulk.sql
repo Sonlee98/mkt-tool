@@ -41,12 +41,13 @@ CREATE TABLE IF NOT EXISTS creatives (
     campaign_success_count  INT NOT NULL DEFAULT 0,
     campaign_failed_count   INT NOT NULL DEFAULT 0,
     creator_id              VARCHAR(64) REFERENCES marketers(id),
-    creator_name            VARCHAR(128) NOT NULL DEFAULT 'Đồng Quỳnh Trang',
+    creator_name            VARCHAR(128) NOT NULL DEFAULT '',
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_creatives_product_created ON creatives (product_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_creatives_sha256 ON creatives (sha256_hash);
+ALTER TABLE creatives ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}';
 
 -- 2. Per-Scope Media Upload Deduplication Cache
 -- channel: 'Facebook' (scope_key = ad_account_id) | 'YouTube' (scope_key = youtube_channel_id) | 'GoogleAsset' (scope_key = ad_account_id)
@@ -91,6 +92,7 @@ CREATE TABLE IF NOT EXISTS page_templates (
 );
 
 -- 5. Campaign Templates
+ALTER TABLE page_templates ADD COLUMN IF NOT EXISTS updated_at timestamptz;
 CREATE TABLE IF NOT EXISTS campaign_templates (
     id                  VARCHAR(64) PRIMARY KEY,
     name                VARCHAR(200) NOT NULL,
@@ -136,7 +138,7 @@ CREATE TABLE IF NOT EXISTS tactics (
     description     TEXT,
     rules_payload   JSONB NOT NULL DEFAULT '[]'::jsonb,
     owner_id        VARCHAR(64),
-    owner_name      VARCHAR(128) NOT NULL DEFAULT 'Nguyễn Công Hoàng',
+    owner_name      VARCHAR(128) NOT NULL DEFAULT '',
     status          VARCHAR(24) NOT NULL DEFAULT 'Active',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -210,3 +212,6 @@ CREATE INDEX IF NOT EXISTS idx_launch_jobs_poll
 
 CREATE INDEX IF NOT EXISTS idx_launch_jobs_batch
     ON campaign_launch_jobs (batch_id, created_at);
+
+ALTER TABLE campaign_launch_jobs ADD COLUMN IF NOT EXISTS launch_snapshot JSONB;
+ALTER TABLE campaign_launch_jobs ADD COLUMN IF NOT EXISTS provider_receipts JSONB NOT NULL DEFAULT '{}';

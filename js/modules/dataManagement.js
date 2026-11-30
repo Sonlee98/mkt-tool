@@ -6,9 +6,9 @@
 const DataManagementModule = {
     state: {
         activeTab: 'intraday_input', // 'intraday_input' | 'csv_import' | 'json_payload' | 'ggsheet_sync' | 'cutoff_input'
-        previewSpend: 15000000,
-        previewRev: 18500000,
-        previewInstalls: 3800,
+        previewSpend: '',
+        previewRev: '',
+        previewInstalls: '',
         lastCsvPreview: ''
     },
 
@@ -21,7 +21,7 @@ const DataManagementModule = {
                 </div>
                 <div class="page-actions">
                     <button class="btn btn-outline btn-sm" onclick="DataManagementModule.downloadSampleCsv()">
-                        📥 Tải Tệp CSV Mẫu
+                        📥 Tải cấu trúc CSV
                     </button>
                     <button class="btn btn-primary btn-sm" onclick="App.setRoute('intraday')">
                         ⚡ Xem Báo Cáo Intraday
@@ -76,13 +76,7 @@ const DataManagementModule = {
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label class="form-label required">Sản Phẩm (Product)</label>
-                                <select class="form-select" id="inputProduct">
-                                    <option value="AIP922">AIP922 - Nexus - AI Video Generator</option>
-                                    <option value="AIP886">AIP886 - Framly - AI Photo Video Maker</option>
-                                    <option value="AIP919">AIP919 - GeniAI: Photo & Video Creator</option>
-                                    <option value="AAP885">AAP885 - CloutDrama: AI Short Drama</option>
-                                    <option value="AAP858">AAP858 - AI Couple: Relationship AI</option>
-                                </select>
+                                <input required class="form-input" id="inputProduct" list="knownProducts" maxlength="32"><datalist id="knownProducts">${App.productOptions()}</datalist>
                             </div>
                             <div class="form-group">
                                 <label class="form-label required">Kênh Quảng Cáo (Channel)</label>
@@ -98,22 +92,22 @@ const DataManagementModule = {
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label class="form-label required">Tên Chiến Dịch (Campaign Name)</label>
-                                <input type="text" class="form-input" id="inputCampaignName" required value="AIP922_FB_US_VideoHug_Scale_New">
+                                <input type="text" class="form-input" id="inputCampaignName" required>
                             </div>
                             <div class="form-group">
                                 <label class="form-label required">Campaign ID / Mã Chiến Dịch</label>
-                                <input type="text" class="form-input" id="inputCampaignId" required value="#999">
+                                <input type="text" class="form-input" id="inputCampaignId" required>
                             </div>
                         </div>
 
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label class="form-label required">Quốc Gia Mục Tiêu (Target Countries)</label>
-                                <input type="text" class="form-input" id="inputCountries" required value="US">
+                                <input type="text" class="form-input" id="inputCountries" required>
                             </div>
                             <div class="form-group">
                                 <label class="form-label required">Ngân Sách Ngày (Budget)</label>
-                                <input type="text" class="form-input" id="inputBudget" required value="20.00M" placeholder="e.g. 20.00M hoặc $800">
+                                <input type="text" class="form-input" id="inputBudget" required placeholder="e.g. 20.00M hoặc $800">
                             </div>
                         </div>
 
@@ -186,9 +180,7 @@ const DataManagementModule = {
 
                     <div style="margin-top: 20px; background: var(--bg-surface-subtle); padding: 14px; border-radius: var(--radius-md); font-size: 12px; color: var(--text-secondary);">
                         <strong>Cấu trúc tệp CSV chuẩn khuyến nghị:</strong>
-                        <pre style="margin-top: 6px; font-family: var(--font-mono); font-size: 11px; background: var(--bg-surface); padding: 8px; border-radius: 4px; overflow-x: auto;">Product,Channel,CampaignName,CampaignId,Countries,Budget,Spend,Revenue,Installs
-AIP922,Facebook,AIP922_FB_US_Scale_01,#991,US,25M,21500000,25400000,4200
-AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
+                        <pre style="margin-top: 6px; font-family: var(--font-mono); font-size: 11px; background: var(--bg-surface); padding: 8px; border-radius: 4px; overflow-x: auto;">Product,Channel,CampaignName,CampaignId,Countries,Budget,Spend,Revenue,Installs</pre>
                     </div>
 
                     <div id="csvPreviewArea" style="margin-top: 16px;">${this.state.lastCsvPreview}</div>
@@ -208,26 +200,10 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
 
                     <div class="form-group">
                         <label class="form-label required">JSON Payload</label>
-                        <textarea class="form-textarea" id="jsonPayloadInput" rows="12" style="font-family: var(--font-mono); font-size: 12px;" placeholder='{
-  "campaigns": [
-    {
-      "productId": "AIP922",
-      "channel": "Facebook",
-      "campaignName": "AIP922_FB_US_Webhook_Batch",
-      "externalCampaignId": "#W01",
-      "country": "US",
-      "spendDeltaVnd": 1500000,
-      "cohortRevDeltaVnd": 1950000,
-      "installsDelta": 350
-    }
-  ]
-}'></textarea>
+                        <textarea class="form-textarea" id="jsonPayloadInput" rows="12" style="font-family: var(--font-mono); font-size: 12px;" placeholder="Dán JSON từ nguồn dữ liệu"></textarea>
                     </div>
 
                     <div style="margin-top: 14px; display: flex; align-items: center; justify-content: space-between;">
-                        <button class="btn btn-outline btn-sm" onclick="DataManagementModule.fillSampleJson()">
-                            Dán Mẫu JSON Thử Nghiệm
-                        </button>
                         <button class="btn btn-primary" onclick="DataManagementModule.applyJsonPayload()">
                             ✓ Xác Thực & Đồng Bộ Vào Database
                         </button>
@@ -264,52 +240,25 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
         }
 
         if (this.state.activeTab === 'cutoff_input') {
-            return `
-                <div style="max-width: 850px;">
-                    <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">
-                        Thêm Dữ Liệu Báo Cáo Cutoff Hàng Ngày (Session)
-                    </h2>
-                    <p style="font-size: 12.5px; color: var(--text-tertiary); margin-bottom: 18px;">
-                        Thêm nhanh số liệu vào bảng Cutoff Report (lưu tạm trong phiên giao diện hiện tại; phạm vi Backend đợt 1 tập trung vào Report Realtime).
-                    </p>
 
-                    <form onsubmit="event.preventDefault(); DataManagementModule.saveCutoffRow();">
-                        <div class="form-row-2">
-                            <div class="form-group">
-                                <label class="form-label required">Ngày Báo Cáo</label>
-                                <input type="text" class="form-input" id="inputCutoffDate" value="Nov 18, 2026" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label required">Quốc Gia</label>
-                                <input type="text" class="form-input" id="inputCutoffCountry" value="Grand Total" required>
-                            </div>
-                        </div>
-                        <div class="form-row-2">
-                            <div class="form-group">
-                                <label class="form-label required">DAU</label>
-                                <input type="text" class="form-input" id="inputCutoffDau" value="295.40K" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label required">Lượt Cài Đặt (Paid Installs)</label>
-                                <input type="text" class="form-input" id="inputCutoffInstalls" value="198.50K" required>
-                            </div>
-                        </div>
-                        <div class="form-row-2">
-                            <div class="form-group">
-                                <label class="form-label required">Chi Phí (Cost USD)</label>
-                                <input type="number" class="form-input" id="inputCutoffCost" value="14200" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label required">Doanh Thu Cutoff (Revenue USD)</label>
-                                <input type="number" class="form-input" id="inputCutoffRev" value="19800" required>
-                            </div>
-                        </div>
-                        <div style="margin-top: 18px; text-align: right;">
-                            <button type="submit" class="btn btn-primary">✓ Lưu Dòng Cutoff</button>
-                        </div>
-                    </form>
-                </div>
-            `;
+            setTimeout(() => this.loadCutoffOptions(),0);
+            return `<form id="manualCutoff" style="max-width:850px" onsubmit="event.preventDefault();DataManagementModule.saveCutoffRow(this)">
+                <h2>Chốt số liệu Cutoff</h2>
+                <p>Lưu một dòng theo app, ngày, quốc gia và kênh. Dòng cùng khóa sẽ được cập nhật. Khi chốt lần đầu, báo cáo ngày đó sẽ dùng các dòng đã nhập.</p>
+                <div class="form-row-2">
+                <label>App <input required name="productId" list="cutoffProducts" maxlength="32" class="form-input"><datalist id="cutoffProducts"></datalist></label>
+                <label>Ngày <input required name="day" type="date" class="form-input"></label>
+                <label>Quốc gia <input required name="country" maxlength="32" class="form-input"></label>
+                <label>Kênh <input required name="channel" class="form-input" placeholder="Facebook / Google Ads / Organic"></label>
+                <label>Spend (VND)<input required name="spend" class="form-input" type="number" min="0" step="any"></label>
+                <label>Revenue (VND)<input required name="revenue" class="form-input" type="number" min="0" step="any"></label>
+                <label>DAU toàn app/ngày <input name="dau" type="number" min="0" class="form-input"></label>
+                <label>First opens toàn app/ngày <input name="first" type="number" min="0" class="form-input"></label>
+                <label>Paid installs của dòng <input name="installs" type="number" min="0" class="form-input"></label>
+                <label>Phí cho ngày chốt mới (%) <input required name="fee" type="number" min="0" max="100" step="any" class="form-input"></label>
+                <label>Nguồn số liệu <input required name="source" class="form-input"></label></div>
+                <label><input type="checkbox" name="organic"> Đã bao gồm Organic</label>
+                <button class="btn btn-primary">Lưu dòng Cutoff</button> <output></output></form>`;
         }
     },
 
@@ -346,7 +295,7 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
 
     async saveIntradayCampaign() {
         const payload = {
-            productId: document.getElementById('inputProduct').value,
+            productId: document.getElementById('inputProduct').value.trim(),
             channel: document.getElementById('inputChannel').value,
             campaignName: document.getElementById('inputCampaignName').value.trim(),
             externalCampaignId: document.getElementById('inputCampaignId').value.trim(),
@@ -359,6 +308,7 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
 
         try {
             await window.PandaWindApi.createIntradayCampaign(payload);
+            await App.refreshProducts();
             App.showToast(`Đã lưu chiến dịch ${payload.campaignName} vào PostgreSQL!`, 'success');
             if (window.IntradayModule) window.IntradayModule._lastFetchAt = 0;
             setTimeout(() => App.setRoute('intraday'), 350);
@@ -367,26 +317,29 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
         }
     },
 
-    saveCutoffRow() {
-        const date = document.getElementById('inputCutoffDate').value;
-        const country = document.getElementById('inputCutoffCountry').value;
-        const dau = document.getElementById('inputCutoffDau').value;
-        const installs = document.getElementById('inputCutoffInstalls').value;
-        const cost = parseFloat(document.getElementById('inputCutoffCost').value);
-        const rev = parseFloat(document.getElementById('inputCutoffRev').value);
 
-        const newRow = {
-            id: window.PANDAWIND_DATA.cutoff.dailyData.length + 1,
-            date, dau, newFirstOpen: installs, paidInstall: installs,
-            cpi: parseFloat((cost / (parseFloat(installs) * 1000 || 1)).toFixed(4)),
-            cutoffRev: rev, cost, profit: rev - cost,
-            pl2: (((rev - cost) / rev) * 100).toFixed(2) + '%',
-            country, channel: 'All'
-        };
-
-        window.PANDAWIND_DATA.cutoff.dailyData.unshift(newRow);
-        App.showToast(`Đã thêm dòng Cutoff ngày ${date}!`, 'success');
-        setTimeout(() => App.setRoute('cutoff'), 400);
+    async loadCutoffOptions() {
+        const form=document.getElementById('manualCutoff');
+        if(!form) return;
+        try {
+            const data=await PandaWindApi.request('/api/v1/reports/options');
+            form.querySelector("#cutoffProducts").replaceChildren(...data.products.map(p=>new Option(p.name+' ('+p.id+')',p.id)));
+            form.elements.day.value=data.today;
+            form.elements.fee.value=Number((data.platformFeeRate*100).toFixed(6));
+        } catch(e) { form.querySelector('output').textContent=e.message; }
+    },
+    async saveCutoffRow(form) {
+        const input=Object.fromEntries(new FormData(form)), output=form.querySelector('output');
+        const optional=value=>value===''?null:Number(value);
+        const row={country:input.country,channel:input.channel,spendVnd:Number(input.spend),revenueVnd:Number(input.revenue),paidInstalls:optional(input.installs)};
+        const body={productId:input.productId,day:input.day,source:input.source,feeRate:Number(input.fee)/100,
+            dau:optional(input.dau),firstOpens:optional(input.first),organicIncluded:!!input.organic || input.channel.trim().toLowerCase()==='organic',rows:[row]};
+        try {
+            await PandaWindApi.request('/api/v1/reports/cutoff-line/import',{method:'POST',body:JSON.stringify(body)});
+            await App.refreshProducts();
+            output.textContent='Đã lưu vào PostgreSQL.';
+            Object.assign(LiveReports.filters,{productId:input.productId,from:input.day,to:input.day,country:'',channel:''});
+        } catch(e){output.textContent=e.message;}
     },
 
     handleCsvFile(event) {
@@ -419,47 +372,13 @@ AIP886,TikTok,AIP886_TikTok_Viral,#992,PE,15M,12000000,14500000,3100</pre>
     },
 
     downloadSampleCsv() {
-        const csv = "\uFEFFProduct,Channel,CampaignName,CampaignId,Countries,Budget,Spend,Revenue,Installs\n" +
-            "AIP922,Facebook,AIP922_FB_US_BlackFriday_01,#991,US,25M,21500000,25400000,4200\n" +
-            "AIP922,TikTok,AIP922_TikTok_Viral_Dance,#992,PE,15M,12000000,14500000,3100\n" +
-            "AIP886,Facebook,AIP886_FB_LATAM_Enhancer,#993,PE,18M,16000000,17200000,3900";
+        const csv = "\uFEFFProduct,Channel,CampaignName,CampaignId,Countries,Budget,Spend,Revenue,Installs\n";
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = "pandawind_mktpro_sample_import.csv";
+        link.download = "mktpro_sample_import.csv";
         link.click();
         App.showToast('Đã tải xuống tệp CSV mẫu chuẩn!', 'success');
-    },
-
-    fillSampleJson() {
-        const sample = {
-            campaigns: [
-                {
-                    productId: 'AIP922',
-                    channel: 'Facebook',
-                    campaignName: 'AIP922_FB_US_VideoHug_Tier1_CBO',
-                    campaignId: 'cmp_928174102',
-                    country: 'US',
-                    spendDeltaVnd: 1500000,
-                    cohortRevDeltaVnd: 1950000,
-                    cutoffRevDeltaVnd: 2200000,
-                    installsDelta: 320
-                },
-                {
-                    productId: 'AIP886',
-                    channel: 'TikTok',
-                    campaignName: 'AIP886_TikTok_JSON_Import_01',
-                    externalCampaignId: '#J88',
-                    country: 'VN',
-                    budget: '18M',
-                    spendVnd: 4500000,
-                    revenueVnd: 5100000,
-                    installs: 1200
-                }
-            ]
-        };
-        const el = document.getElementById('jsonPayloadInput');
-        if (el) el.value = JSON.stringify(sample, null, 2);
     },
 
     async applyJsonPayload() {

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { identify } from '../auth.js';
 import { sseHub } from '../services/sseHub.js';
 import { getRecentTelemetry } from '../services/telemetryService.js';
 import { syncWorker } from '../workers/syncWorker.js';
@@ -10,11 +11,10 @@ export async function realtimeRoutes(app: FastifyInstance): Promise<void> {
         res.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',
             'Cache-Control': 'no-cache, no-transform',
-            'Connection': 'keep-alive',
-            'Access-Control-Allow-Origin': '*'
+            'Connection': 'keep-alive'
         });
 
-        sseHub.addClient(res);
+        sseHub.addClient(res, async () => Boolean(await identify(req)));
 
         const initPayload = {
             worker: syncWorker.getStatus(),

@@ -11,6 +11,12 @@ import { recordTelemetry } from '../services/telemetryService.js';
 import { sseHub } from '../services/sseHub.js';
 
 export async function intradayRoutes(app: FastifyInstance): Promise<void> {
+    app.get<{Querystring:{product?:string}}>('/api/v1/intraday/campaign-options',async req=>{
+        const product=req.query.product || 'All';
+        const {rows}=await pool.query(`SELECT id,name,external_campaign_id AS "externalId" FROM campaigns
+            WHERE $1='All' OR product_id=ANY(string_to_array($1,',')) ORDER BY name,id`,[product]);
+        return {items:rows};
+    });
     app.get<{ Querystring: IntradayFilterParams }>('/api/v1/intraday/report', async (req) => {
         return getIntradayReport(req.query);
     });

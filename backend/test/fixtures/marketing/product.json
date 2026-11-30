@@ -1,0 +1,22 @@
+{
+  "productId": "AIP922",
+  "source": "Fixture QA · dữ liệu giả lập",
+  "rows": [
+    {
+      "day": "2026-11-25",
+      "version": "1.0",
+      "activeUsers": 200,
+      "revenueVnd": 150000,
+      "fullscreenViews": 80,
+      "fullscreenSeconds": 400
+    },
+    {
+      "day": "2026-11-25",
+      "version": "1.1",
+      "activeUsers": 230,
+      "revenueVnd": 170000,
+      "fullscreenViews": 90,
+      "fullscreenSeconds": 450
+    }
+  ]
+}

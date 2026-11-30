@@ -36,13 +36,13 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
         try {
             const creativeIds = Array.isArray(req.body?.creativeIds) ? req.body.creativeIds : [];
             const packageIds = Array.isArray(req.body?.packageIds) ? req.body.packageIds : [];
-            const plan = await buildBulkLaunchPlan(creativeIds, packageIds);
+            const plan = await buildBulkLaunchPlan(creativeIds, packageIds, req.identity);
             return {
                 ok: true,
                 summary: plan.summary,
                 warnings: plan.warnings,
                 planPreview: plan.planPreview,
-                plannedJobs: plan.plannedJobs
+                plannedJobs: plan.plannedJobs.map(({ snapshot, ...job }) => job)
             };
         } catch (err) {
             return reply.code(400).send({ ok: false, error: (err as Error).message });
@@ -91,20 +91,24 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
         try {
             plan = await buildBulkLaunchPlan(
                 Array.isArray(b.creativeIds) ? b.creativeIds : [],
-                Array.isArray(b.packageIds) ? b.packageIds : []
+                Array.isArray(b.packageIds) ? b.packageIds : [], req.identity
             );
         } catch (err) {
             return reply.code(400).send({ ok: false, error: (err as Error).message });
         }
 
         const options = Object.assign({}, b.options || {});
-        if (plan.summary.exceedsBudgetGuardrail && !Boolean(options.allowHighBudget)) {
+        if (plan.summary.exceedsBudgetGuardrail && options.allowHighBudget !== true) {
             return reply.code(400).send({
                 ok: false,
                 code: 'BUDGET_GUARDRAIL_BLOCKED',
                 error: plan.summary.guardrailReason || 'Vượt trần ngân sách an toàn mặc định. Vui lòng xác nhận cho phép vượt trần.',
                 summary: plan.summary
             });
+        }
+
+        if (plan.summary.exceedsBudgetGuardrail && req.identity.role !== 'admin') {
+            return reply.code(403).send({ok:false, error:'Chỉ quản trị viên được duyệt ngân sách vượt trần.'});
         }
 
         const batchId = makeId('batch');
@@ -127,7 +131,7 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
                 [
                     batchId,
                     idempotencyKey,
-                    String(b.createdBy || 'HoangNC'),
+                    req.identity.id || req.identity.name,
                     b.creativeIds || [],
                     b.packageIds || [],
                     plan.plannedJobs.length,
@@ -141,8 +145,8 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
                 const { rows } = await client.query(
                     `INSERT INTO campaign_launch_jobs (
                         id, batch_id, package_id, ad_account_id, product_id, channel,
-                        planned_campaign_name, creative_allocation, current_step, status, execution_mode
-                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,'QUEUED','QUEUED',$9)
+                        planned_campaign_name, creative_allocation, current_step, status, execution_mode, launch_snapshot
+                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,'QUEUED','QUEUED',$9,$10::jsonb)
                      RETURNING *`,
                     [
                         jobId,
@@ -153,7 +157,7 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
                         j.channel,
                         j.plannedCampaignName,
                         JSON.stringify(j.creativeAllocation),
-                        j.executionMode
+                        j.executionMode, JSON.stringify(j.snapshot)
                     ]
                 );
                 createdJobs.push(rows[0]);
@@ -228,92 +232,50 @@ export async function bulkLaunchRoutes(app: FastifyInstance): Promise<void> {
     });
 
     app.post<{ Params: { jobId: string } }>('/api/v1/campaigns/jobs/:jobId/retry', async (req, reply) => {
-        const { rows } = await pool.query<{
-            id: string;
-            batch_id: string;
-            status: string;
-            creative_allocation: Array<{ creativeIds: string[] }>;
-        }>(
-            `SELECT id, batch_id, status, creative_allocation FROM campaign_launch_jobs WHERE id = $1`,
-            [req.params.jobId]
-        );
-        const job = rows[0];
-        if (!job) {
-            return reply.code(404).send({ ok: false, error: 'Không tìm thấy Job.' });
+        const jobs = await requeueFailed(req.params.jobId, false);
+        if (!jobs.length) {
+            const exists = await pool.query('SELECT id FROM campaign_launch_jobs WHERE id=$1', [req.params.jobId]);
+            return reply.code(exists.rowCount ? 400 : 404).send({ ok: false, error: 'Job không tồn tại hoặc không đủ điều kiện retry.' });
         }
-        if (job.status !== 'FAILED') {
-            return reply.code(400).send({ ok: false, error: `Job đang ở trạng thái ${job.status}, không thể retry.` });
-        }
-
-        const crIds = Array.from(new Set((job.creative_allocation || []).flatMap(g => g.creativeIds || [])));
-        if (crIds.length > 0) {
-            await pool.query(
-                `UPDATE creatives SET campaign_failed_count = GREATEST(0, campaign_failed_count - 1)
-                 WHERE id = ANY($1::varchar[])`,
-                [crIds]
-            );
-        }
-
-        await pool.query(
-            `UPDATE campaign_launch_jobs
-             SET status = 'QUEUED',
-                 current_step = 'QUEUED',
-                 next_run_at = NOW(),
-                 locked_at = NULL,
-                 finished_at = NULL
-             WHERE id = $1`,
-            [job.id]
-        );
-        await pool.query(
-            `UPDATE bulk_launch_batches SET status = 'RUNNING', completed_at = NULL WHERE id = $1`,
-            [job.batch_id]
-        );
-
-        bulkLaunchWorker.nudge();
-        return { ok: true, jobId: job.id, batchId: job.batch_id, status: 'QUEUED' };
+        return { ok: true, jobId: jobs[0].id, batchId: jobs[0].batch_id, status: 'QUEUED' };
     });
 
     app.post<{ Params: { batchId: string } }>('/api/v1/campaigns/batches/:batchId/retry-failed', async (req, reply) => {
-        const { rows: failedJobs } = await pool.query<{
-            id: string;
-            creative_allocation: Array<{ creativeIds: string[] }>;
-        }>(
-            `SELECT id, creative_allocation FROM campaign_launch_jobs
-             WHERE batch_id = $1 AND status = 'FAILED' AND is_retryable = TRUE`,
-            [req.params.batchId]
-        );
-
-        if (failedJobs.length === 0) {
-            return reply.code(400).send({ ok: false, error: 'Không có Job lỗi nào đủ điều kiện Retry.' });
-        }
-
-        for (const job of failedJobs) {
-            const crIds = Array.from(new Set((job.creative_allocation || []).flatMap(g => g.creativeIds || [])));
-            if (crIds.length > 0) {
-                await pool.query(
-                    `UPDATE creatives SET campaign_failed_count = GREATEST(0, campaign_failed_count - 1)
-                     WHERE id = ANY($1::varchar[])`,
-                    [crIds]
-                );
-            }
-        }
-
-        await pool.query(
-            `UPDATE campaign_launch_jobs
-             SET status = 'QUEUED',
-                 current_step = 'QUEUED',
-                 next_run_at = NOW(),
-                 locked_at = NULL,
-                 finished_at = NULL
-             WHERE batch_id = $1 AND status = 'FAILED' AND is_retryable = TRUE`,
-            [req.params.batchId]
-        );
-        await pool.query(
-            `UPDATE bulk_launch_batches SET status = 'RUNNING', completed_at = NULL WHERE id = $1`,
-            [req.params.batchId]
-        );
-
-        bulkLaunchWorker.nudge();
-        return { ok: true, retriedCount: failedJobs.length };
+        const jobs = await requeueFailed(req.params.batchId, true);
+        if (!jobs.length) return reply.code(400).send({ ok: false, error: 'Không có job đủ điều kiện retry.' });
+        return { ok: true, retriedCount: jobs.length };
     });
+}
+
+async function requeueFailed(id: string, byBatch: boolean) {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        const { rows } = await client.query<{
+            id: string; batch_id: string; creative_allocation: Array<{ creativeIds: string[] }>;
+        }>(
+            `UPDATE campaign_launch_jobs SET status='QUEUED', current_step='QUEUED', next_run_at=NOW(),
+                 locked_at=NULL, finished_at=NULL
+             WHERE ${byBatch ? 'batch_id' : 'id'}=$1 AND status='FAILED' AND is_retryable
+             RETURNING id, batch_id, creative_allocation`, [id]
+        );
+        for (const job of rows) {
+            const ids = [...new Set(job.creative_allocation.flatMap(group => group.creativeIds))];
+            await client.query(
+                'UPDATE creatives SET campaign_failed_count=GREATEST(0,campaign_failed_count-1) WHERE id=ANY($1::varchar[])',
+                [ids]
+            );
+        }
+        if (rows.length) await client.query(
+            "UPDATE bulk_launch_batches SET status='RUNNING', completed_at=NULL WHERE id=$1", [rows[0].batch_id]
+        );
+        await client.query('COMMIT');
+        if (rows.length) bulkLaunchWorker.nudge();
+        return rows;
+    } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+    } finally {
+        client.release();
+    }
 }

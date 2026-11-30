@@ -65,12 +65,15 @@ async function fetchFormattedPackages() {
             tactics: tacNames.join(', ') || 'None',
             namingTemplate: r.naming_template,
             status: r.status || 'Running',
+            updatedDate: new Date(r.updated_at).toISOString().slice(0,10),
             createdDate: r.created_at ? new Date(String(r.created_at)).toISOString().slice(0, 10) : ''
         };
     });
 }
 
 export async function packageRoutes(app: FastifyInstance): Promise<void> {
+    app.get('/api/v1/packages/account-options',async()=>({accounts:(await pool.query(
+        "SELECT id,name,channel,currency FROM ad_accounts WHERE status='Connected' ORDER BY name,id")).rows}));
     app.get<{ Querystring: { channel?: string; status?: string; search?: string } }>(
         '/api/v1/packages',
         async (req) => {
@@ -96,7 +99,8 @@ export async function packageRoutes(app: FastifyInstance): Promise<void> {
         }
     );
 
-    app.post<{
+    app.route<{
+        Params: { id?: string };
         Body: {
             name?: string;
             channel?: string;
@@ -110,7 +114,9 @@ export async function packageRoutes(app: FastifyInstance): Promise<void> {
             status?: string;
             createdBy?: string;
         };
-    }>('/api/v1/packages', async (req, reply) => {
+    }>({method:['POST','PUT'],url:'/api/v1/packages/:id?',handler:async (req, reply) => {
+        const editing=req.method==='PUT';
+        if(editing !== Boolean(req.params.id)) return reply.code(400).send({error:'Sai đường dẫn Package.'});
         const b = req.body || {};
         const name = String(b.name || '').trim();
         if (!name || !b.appTemplateId || !b.campaignTemplateId || !b.adTemplateId || !b.adAccountId) {
@@ -137,9 +143,11 @@ export async function packageRoutes(app: FastifyInstance): Promise<void> {
             });
         }
 
-        const id = makeId('pkg');
-        await pool.query(
-            `INSERT INTO packages (
+        const id = req.params.id || makeId('pkg');
+        const saved = await pool.query(
+            editing ? `UPDATE packages SET name=$2,channel=$3,app_template_id=$4,campaign_template_id=$5,ad_template_id=$6,
+                page_template_id=$7,ad_account_id=$8,tactic_ids=$9,naming_template=$10,status=$11,updated_at=now()
+                WHERE id=$1` : `INSERT INTO packages (
                 id, name, channel, app_template_id, campaign_template_id, ad_template_id,
                 page_template_id, ad_account_id, tactic_ids, naming_template, status, created_by
              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
@@ -155,13 +163,21 @@ export async function packageRoutes(app: FastifyInstance): Promise<void> {
                 Array.isArray(b.tacticIds) ? b.tacticIds : [],
                 b.namingTemplate || '{product}_{channel}_{geo}_{angle}_{lang}_{pkg_tag}_{acc_short}_{date}_{idx}',
                 b.status === 'Draft' ? 'Draft' : 'Running',
-                b.createdBy || 'HoangNC'
-            ]
+                req.identity.id || req.identity.name
+            ].slice(0,editing?11:12)
         );
 
         const all = await fetchFormattedPackages();
+        if(!saved.rowCount) return reply.code(404).send({error:'Package không tồn tại.'});
         const created = all.find(x => x.id === id);
         return { ok: true, item: created };
+    }});
+
+    app.delete<{Params:{id:string}}>('/api/v1/packages/:id',async(req,reply)=>{
+        try {
+            const result=await pool.query('DELETE FROM packages WHERE id=$1',[req.params.id]);
+            return result.rowCount?{ok:true}:reply.code(404).send({error:'Package không tồn tại.'});
+        }catch(e){if((e as {code:string}).code==='23503')return reply.code(409).send({error:'Package đang được tham chiếu bởi lịch sử launch.'});throw e;}
     });
 
     app.patch<{

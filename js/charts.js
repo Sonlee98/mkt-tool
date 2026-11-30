@@ -1,5 +1,5 @@
 /**
- * PandaWind MktPro Canvas Chart Engine (Enhanced Interactive Version)
+ * MktPro Canvas Chart Engine (Enhanced Interactive Version)
  * Lightweight, zero-dependency, high-DPI canvas charts with interactive crosshair & tooltips
  * 
  * FIX: Canvas is sized ONCE per renderLineChart call. The draw() closure reuses

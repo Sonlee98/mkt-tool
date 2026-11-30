@@ -14,7 +14,7 @@ const MonetizationModule = {
                     <p>Phân tích chi tiết nguồn doanh thu từ Mạng quảng cáo (Ad Mediation) và Gói đăng ký ứng dụng (IAP Subscriptions)</p>
                 </div>
                 <div class="page-actions">
-                    <button class="btn btn-primary btn-sm" onclick="App.showToast('Đã xuất báo cáo Monetization!', 'success')">Xuất Báo Cáo</button>
+                    <button class="btn btn-primary btn-sm" onclick="ReportExport.excel(ReportExport.tables(document.getElementById('mainContentArea')),'Monetization-demo')">Xuất Báo Cáo</button>
                 </div>
             </div>
 

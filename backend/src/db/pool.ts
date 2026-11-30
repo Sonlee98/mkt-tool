@@ -20,14 +20,15 @@ export const pool = new pg.Pool({
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export async function ensureDatabaseReady(): Promise<void> {
+export async function ensureDatabaseReady({ testFixtures = false } = {}): Promise<void> {
     const schemaPath = path.join(__dirname, 'schema.sql');
     const schemaSql = await fs.readFile(schemaPath, 'utf8');
     await pool.query(schemaSql);
-    await seedIfEmpty(pool);
+    if (testFixtures) await seedIfEmpty(pool);
 
     const bulkSchemaPath = path.join(__dirname, 'schema_bulk.sql');
     const bulkSchemaSql = await fs.readFile(bulkSchemaPath, 'utf8');
     await pool.query(bulkSchemaSql);
-    await seedBulkIfEmpty(pool);
+    if (testFixtures) await seedBulkIfEmpty(pool);
+    await pool.query(await fs.readFile(path.join(__dirname, 'schema_reports.sql'), 'utf8'));
 }

@@ -1,4 +1,4 @@
-# PandaWind MktPro — UA Campaign Automation & Realtime Growth Intelligence
+# MktPro — UA Campaign Automation & Realtime Growth Intelligence
 
 Nền tảng quản trị tăng trưởng người dùng (UA) hợp nhất hai phân hệ cốt lõi trên cùng một hạ tầng **Node.js + TypeScript + Fastify v5 + PostgreSQL 17 + Vanilla JS SSE**:
 1. **Mass Campaign Launcher (Tạo Camp Hàng Loạt)** cho ứng dụng di động trên **Facebook / Meta Ads (Marketing API v21.0)** và **Google Ads UAC (API v18)**.
@@ -27,17 +27,51 @@ Nền tảng quản trị tăng trưởng người dùng (UA) hợp nhất hai p
 ### 3. Cầu Chì An Toàn & Bảo Mật Production
 - **Mã hóa Token tại DB (`AES-256-GCM`)**: Toàn bộ `access_token`, `refresh_token`, `client_secret` của Ad Account được mã hóa trước khi ghi xuống `ad_accounts` và che giấu toàn bộ khi trả ra API/UI.
 - **Google OAuth2 Auto-Refresh & GAQL Insights**: Tự động làm mới `Bearer Access Token` từ `Refresh Token` ở phút thứ 55 và kéo chi phí Google Ads theo ngày qua `googleAds:searchStream`.
-- **Chế độ An toàn `launchPaused` & Trần Ngân Sách**: Mặc định giữ chiến dịch mới ở trạng thái `PAUSED` (`OFF`) trên tài khoản Live để Marketer kiểm tra lại trước khi chạy tiền thật; chặn Batch vượt quá `MAX_CAMPAIGN_DAILY_BUDGET_USD` (`$2,000`) hoặc `MAX_BATCH_DAILY_BUDGET_USD` (`$10,000`) nếu chưa tích xác nhận.
-- **Xác thực Webhook & Admin**: Kiểm tra chữ ký `WEBHOOK_SECRET` (Bearer Token bằng `crypto.timingSafeEqual`) tại `/api/v1/webhooks/:source` và khóa `x-admin-key` (`ADMIN_API_KEY`) tùy chọn cho các tác vụ quản trị.
+- **Chế độ An toàn `launchPaused` & Trần Ngân Sách**: Mặc định giữ chiến dịch mới ở trạng thái `PAUSED` (`OFF`) trên tài khoản Live để Marketer kiểm tra lại trước khi chạy tiền thật; chặn Batch vượt quá `MAX_CAMPAIGN_DAILY_BUDGET_USD` (`$2,000`) hoặc `MAX_BATCH_DAILY_BUDGET_USD` (`$10,000`) nếu quản trị viên chưa xác nhận.
+- Webhook yêu cầu secret từ môi trường hoặc cấu hình quản trị. Dashboard và API nghiệp vụ yêu cầu phiên đăng nhập hoặc khóa API được cấp.
 
 ---
+
+## Tài khoản và đăng nhập
+
+MktPro dùng tên đăng nhập và mật khẩu riêng. Bản cài mới bắt đầu với danh sách tài khoản trống. Người cài đặt tự chọn mật khẩu quản trị đầu tiên.
+
+### Lần đầu sử dụng
+
+1. Khởi động PostgreSQL, cấu hình `backend/.env` và cài các gói backend theo phần **Cài đặt & chạy nhanh** bên dưới.
+2. Từ thư mục gốc dự án, chạy lệnh sau trong PowerShell. `admin` là tên đăng nhập ví dụ, có thể thay bằng tên khác.
+
+   ```powershell
+   .\backend\scripts\create-admin.ps1 -Username admin
+   ```
+
+3. Nhập mật khẩu dài 12–256 ký tự khi PowerShell hỏi. Sau thông báo **Đã tạo tài khoản quản trị**, chạy `npm --prefix backend start`. Mở `http://localhost:4000` và đăng nhập bằng tên cùng mật khẩu vừa tạo. Nếu đã đổi `PORT`, dùng cổng tương ứng.
+
+Tên đăng nhập dài 3–64 ký tự, bắt đầu bằng chữ thường hoặc số. Các ký tự tiếp theo có thể gồm chữ thường, số, dấu chấm, gạch ngang hoặc gạch dưới.
+
+### Quản lý thành viên
+
+Trong **Administration → Thành viên và phân quyền**, chọn **Thêm thành viên**, nhập họ tên, tên đăng nhập, mật khẩu, chọn quyền rồi lưu. Mỗi người dùng một tài khoản riêng.
+
+| Quyền | Thao tác trên web |
+| --- | --- |
+| `viewer` | Xem báo cáo và dữ liệu được phép đọc. |
+| `analyst` | Có quyền của viewer và được nhập dữ liệu báo cáo, CSV, JSON hoặc đồng bộ Google Sheets. |
+| `operator` | Có quyền của analyst và được quản lý template, package, tactic, creative và chạy chiến dịch trong giới hạn ngân sách. |
+| `admin` | Quản lý thành viên, tài khoản quảng cáo, thiết lập bảo mật và duyệt chạy chiến dịch vượt trần. |
+
+- **Đặt lại mật khẩu** bằng cách chọn **Sửa**, nhập mật khẩu mới và lưu. Khi chỉ chỉnh thông tin thành viên, để trống ô mật khẩu để giữ mật khẩu hiện tại. Sau khi lưu thay đổi, thành viên cần đăng nhập lại.
+- **Khóa tài khoản** bằng cách bỏ chọn **Hoạt động** rồi lưu. Thao tác này thu hồi các phiên và khóa API của thành viên. Bật lại **Hoạt động** để cho phép đăng nhập mới.
+- **Mất quyền truy cập tài khoản quản trị duy nhất:** người quản lý máy chủ có thể chạy lại script với một tên đăng nhập mới, đăng nhập bằng tài khoản mới rồi đặt lại mật khẩu cho tài khoản cũ. Nếu tên đã tồn tại, script báo lỗi và giữ nguyên mật khẩu hiện tại.
+- **Đăng xuất** bằng nút **Đăng xuất** trên thanh bên. Phiên hết hạn sau 8 giờ. Nếu màn hình đăng nhập báo thử lại sau 10 phút, hãy đợi hết thời gian giới hạn rồi thử lại.
+- **Khóa API cho tích hợp:** quản trị viên chọn **Cấp khóa** ở dòng thành viên và sao chép khóa ngay khi hiển thị. Client gửi khóa trong header `x-admin-key`. **Đổi khóa** thu hồi khóa cũ. Đặt lại mật khẩu cũng thu hồi khóa API của thành viên.
 
 ## Kiến Trúc & Tài Liệu Chi Tiết
 
 ```text
 mkt-tool/
 ├── index.html                        # SPA Shell (Dark/Light theme, Sidebar 14 routes)
-├── MKTPRO_APP.html                   # File HTML bundle độc lập (có Offline Fallback)
+├── MKTPRO_APP.html                   # Bản HTML đóng gói, mở qua máy chủ sau khi đăng nhập
 ├── docker-compose.yml                # PostgreSQL 17 Alpine (cổng 5434)
 ├── build_bundle.ps1                  # Đóng gói CSS + 19 file JS vào MKTPRO_APP.html
 ├── css/style.css                     # Design System giao diện
@@ -89,9 +123,9 @@ npm run dev
 # Hoặc chạy Production / Start trực tiếp
 npm run start
 ```
-Khi khởi động, Server sẽ tự chạy migration tạo **17 bảng** và nạp dữ liệu mẫu ban đầu nếu DB trống. Mở trình duyệt tại:
+Máy chủ tự tạo hoặc cập nhật schema PostgreSQL. Với lần cài mới, hoàn tất bước tạo tài khoản quản trị ở trên rồi mở web.
 - **`http://localhost:4000`** *(Fastify phục vụ trực tiếp cả Frontend lẫn API/SSE)*
-- Hoặc mở trực tiếp **`MKTPRO_APP.html`** để xem giao diện ở chế độ Offline Fallback.
+- Có thể mở bản đóng gói qua `/MKTPRO_APP.html` trên cùng máy chủ sau khi đăng nhập.
 
 ---
 
@@ -100,20 +134,22 @@ Khi khởi động, Server sẽ tự chạy migration tạo **17 bảng** và n�
 | Biến | Mặc định | Mô tả |
 | :--- | :--- | :--- |
 | `PORT` | `4000` | Cổng HTTP cho Backend API, SSE & Static Frontend |
-| `DATABASE_URL` | `postgres://pandawind:pandawind123@127.0.0.1:5434/pandawind_mktpro` | Chuỗi kết nối PostgreSQL |
+| `DATABASE_URL` | `postgres://<db_user>:<db_password>@127.0.0.1:5434/pandawind_mktpro` | Chuỗi kết nối PostgreSQL |
 | `TIMEZONE` | `Asia/Ho_Chi_Minh` | Múi giờ chốt khung giờ `00:00–23:00` |
 | `EXCHANGE_RATE_VND` | `25718` | Tỷ giá quy đổi `USD` $\leftrightarrow$ `VND` |
 | `PLATFORM_FEE_RATE` | `0.0155` | Phí nền tảng dùng tính `PL2` / `%PL2` |
 | `MAX_CAMPAIGN_DAILY_BUDGET_USD` | `2000` | Trần ngân sách ngày tối đa mỗi chiến dịch |
 | `MAX_BATCH_DAILY_BUDGET_USD` | `10000` | Trần tổng ngân sách ngày tối đa mỗi Batch |
-| `TOKEN_ENCRYPTION_KEY` | `pandawind-mktpro-dev-vault-key-change-in-prod` | Khóa gốc sinh AES-256-GCM key mã hóa Token trong DB |
+| `TOKEN_ENCRYPTION_KEY` | *(trống)* | Khóa gốc sinh AES-256-GCM key mã hóa Token trong DB |
 | `WEBHOOK_SECRET` | *(trống)* | Token xác thực cho `/api/v1/webhooks/:source` |
-| `ADMIN_API_KEY` | *(trống)* | Khóa bảo vệ `x-admin-key` cho API cấu hình & bắn camp |
+| `ADMIN_API_KEY` | *(trống)* | Khóa quản trị tùy chọn cho tích hợp máy chủ. Người dùng web đăng nhập bằng tài khoản riêng. |
 | `PUBLIC_MEDIA_BASE_URL` | *(trống)* | Domain HTTPS công khai để Meta tải video qua `file_url` |
 
 ---
 
 ## Kiểm Thử Tự Động (E2E) & Đóng Gói
+
+Bộ kiểm thử đăng nhập dùng schema PostgreSQL tạm và Chromium. Từ `backend`, chạy `npm run verify:marketing -- --local --auth-browser`. Với các script HTTP chạy trên máy chủ kiểm thử riêng, cấu hình `VERIFY_API_KEY` và `VERIFY_WEBHOOK_SECRET` phù hợp với máy chủ đó.
 
 *(Đảm bảo Server đang chạy tại `http://localhost:4000` trước khi chạy các lệnh `verify*`)*
 

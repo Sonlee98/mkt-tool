@@ -6,6 +6,7 @@ export interface IntradayFilterParams {
     date?: string;
     division?: string;
     product?: string;
+    campaigns?: string;
     channel?: string;
     marketer?: string;
     country?: string;
@@ -174,12 +175,16 @@ function buildFilterSql(filters: Required<IntradayFilterParams>, startIdx: numbe
         values.push(filters.division);
     }
     if (filters.product !== 'All') {
-        clauses.push(`m.product_id = $${idx++}`);
+        clauses.push(`m.product_id = ANY(string_to_array($${idx++}, ','))`);
         values.push(filters.product);
     }
     if (filters.channel !== 'All') {
         clauses.push(`LOWER(m.channel) = LOWER($${idx++})`);
         values.push(filters.channel);
+    }
+    if(filters.campaigns !== 'All'){
+        clauses.push(`m.campaign_id = ANY(string_to_array($${idx++}, ','))`);
+        values.push(filters.campaigns);
     }
     if (filters.marketer !== 'All') {
         clauses.push(`c.marketer_id = $${idx++}`);
@@ -222,6 +227,7 @@ export async function getIntradayReport(rawFilters: IntradayFilterParams = {}): 
         date: rawFilters.date && /^\d{4}-\d{2}-\d{2}$/.test(rawFilters.date) ? rawFilters.date : tzNow.date,
         division: rawFilters.division || 'All',
         product: rawFilters.product || 'All',
+        campaigns: rawFilters.campaigns || 'All',
         channel: normalizeChannelFilter(rawFilters.channel),
         marketer: rawFilters.marketer || 'All',
         country: rawFilters.country || 'All',

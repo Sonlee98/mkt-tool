@@ -1,10 +1,11 @@
+import { verifyFetch } from './verifyHttp.js';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
 const BASE_URL = process.env.VERIFY_BASE_URL || 'http://localhost:4000';
 
 async function getJson<T>(url: string): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`);
+    const resp = await verifyFetch(`${BASE_URL}${url}`);
     const data = await resp.json() as T;
     return { status: resp.status, data };
 }
@@ -14,7 +15,7 @@ async function postJson<T>(
     body?: unknown,
     headers?: Record<string, string>
 ): Promise<{ status: number; data: T }> {
-    const resp = await fetch(`${BASE_URL}${url}`, {
+    const resp = await verifyFetch(`${BASE_URL}${url}`, {
         method: 'POST',
         headers: {
             ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -86,7 +87,7 @@ async function main() {
         Buffer.from(`verify_video_${Date.now()}_payload`)
     ]);
     const expectedHash = crypto.createHash('sha256').update(fakeMp4).digest('hex');
-    const uploadResp = await fetch(
+    const uploadResp = await verifyFetch(
         `${BASE_URL}/api/v1/creatives/upload?fileName=verify_upload_${Date.now()}.mp4&productId=AIP922&angleCode=AI%20Hug&languageCode=English`,
         {
             method: 'POST',
@@ -100,7 +101,7 @@ async function main() {
     const uploadedCreative = uploadJson.item;
     assert.ok(uploadedCreative.publicUrl, 'Uploaded creative must have publicUrl');
 
-    const staticFileResp = await fetch(`${BASE_URL}${uploadedCreative.publicUrl}`);
+    const staticFileResp = await verifyFetch(`${BASE_URL}${uploadedCreative.publicUrl}`);
     assert.equal(staticFileResp.status, 200);
     const downloadedBuf = Buffer.from(await staticFileResp.arrayBuffer());
     assert.equal(downloadedBuf.length, fakeMp4.length);
@@ -122,7 +123,7 @@ async function main() {
 
     // 5 & 6. Bulk Launch + Idempotency + SSE Real-time Stream until Completion
     const sseController = new AbortController();
-    const sseResp = await fetch(`${BASE_URL}/api/v1/realtime/stream`, { signal: sseController.signal });
+    const sseResp = await verifyFetch(`${BASE_URL}/api/v1/realtime/stream`, { signal: sseController.signal });
     assert.equal(sseResp.status, 200);
     const reader = sseResp.body!.getReader();
     const decoder = new TextDecoder();

@@ -4,6 +4,7 @@ import { config } from '../config.js';
 const ENC_PREFIX = 'enc:v1:';
 
 function getVaultKey(): Buffer {
+    if (!config.tokenEncryptionKey) throw new Error('Cần cấu hình TOKEN_ENCRYPTION_KEY trước khi dùng kho token.');
     return crypto.createHash('sha256').update(config.tokenEncryptionKey, 'utf8').digest();
 }
 

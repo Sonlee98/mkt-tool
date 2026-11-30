@@ -5,14 +5,6 @@ import { ingestMetricsBatch } from '../services/ingestService.js';
 import { sseHub } from '../services/sseHub.js';
 import { getNowInTz } from '../utils/time.js';
 
-const ROTATING_SOURCES = [
-    { type: 'account', accountId: 'act_102938401', label: 'Facebook Marketing API (v20.0)' },
-    { type: 'account', accountId: 'act_719284109', label: 'TikTok Business API (v1.3)' },
-    { type: 'account', accountId: 'act_829104820', label: 'Google Ads UAC Stream' },
-    { type: 'account', accountId: 'act_102938402', label: 'Facebook Marketing API - LATAM' },
-    { type: 'mmp', label: 'AppsFlyer / AppLovin MAX Push' }
-] as const;
-
 class SyncWorker {
     private timer: NodeJS.Timeout | null = null;
     private isRunning = false;
@@ -67,18 +59,22 @@ class SyncWorker {
         }
         this.inFlight = true;
         try {
-            const pick = ROTATING_SOURCES[this.cursor % ROTATING_SOURCES.length];
-            this.cursor++;
+            const { rows: accounts } = await pool.query<{ id: string }>(
+                "SELECT id FROM ad_accounts WHERE channel IN ('Facebook','Google Ads','TikTok') ORDER BY id"
+            );
+            const count = accounts.length + Number(config.demoMetricsEnabled);
+            if (!count) return { skipped: true, status: this.getStatus() };
+            const account = accounts[this.cursor++ % count];
 
             let result;
-            if (pick.type === 'account') {
-                result = await syncAdAccountById(pick.accountId, customSource || pick.label);
+            if (account) {
+                result = await syncAdAccountById(account.id, customSource);
             } else {
                 // Organic / Mediation cutoff revenue tick
                 const tzNow = getNowInTz();
                 const { rows } = await pool.query<{ id: string; product_id: string; channel: string; name: string }>(
                     `SELECT id, product_id, channel, name FROM campaigns
-                     WHERE channel IN ('Organic', 'Mediation') AND status = 'ON'
+                     WHERE channel IN ('Organic', 'Mediation') AND status = 'ON' AND is_demo
                      ORDER BY RANDOM() LIMIT 1`
                 );
                 if (rows.length > 0) {
@@ -97,9 +93,9 @@ class SyncWorker {
                         cohortRevDeltaVnd: cohDelta,
                         cutoffRevDeltaVnd: cutDelta,
                         installsDelta: c.channel === 'Organic' ? Math.round(cutDelta / 5000) : 0
-                    }], customSource || pick.label);
+                    }], customSource || 'Demo MMP');
                 } else {
-                    result = await syncAdAccountById('act_102938401', customSource || pick.label);
+                    return { skipped: true, status: this.getStatus() };
                 }
             }
 

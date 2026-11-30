@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 
-export const UPLOADS_ROOT_DIR = path.resolve(config.frontendDir, 'backend', 'uploads');
+export const UPLOADS_ROOT_DIR = process.env.MEDIA_UPLOAD_DIR
+    ? path.resolve(process.env.MEDIA_UPLOAD_DIR) : path.resolve(config.frontendDir, 'backend', 'uploads');
 export const CREATIVES_UPLOAD_DIR = path.join(UPLOADS_ROOT_DIR, 'creatives');
 
 export interface ProcessedMediaInfo {
@@ -102,6 +103,12 @@ export async function processAndStoreCreativeFile(
     const ext = path.extname(safeFileName).toLowerCase();
     const isImage = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext);
 
+    const isValid = (ext === '.png' && buffer.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))) ||
+        (['.jpg','.jpeg'].includes(ext) && buffer.subarray(0,3).equals(Buffer.from('ffd8ff','hex'))) ||
+        (ext === '.webp' && buffer.toString('ascii',0,4)==='RIFF' && buffer.toString('ascii',8,12)==='WEBP') ||
+        (ext === '.mp4' && buffer.length>=16 && buffer.toString('ascii',4,8)==='ftyp');
+    if (!isValid) throw Object.assign(new Error('Tệp cần có định dạng JPEG, PNG, WebP hoặc MP4 hợp lệ.'), {statusCode:415});
+
     const sha256Hash = crypto.createHash('sha256').update(buffer).digest('hex');
     const diskFileName = `${sha256Hash.slice(0, 12)}_${safeFileName}`;
     const fullDiskPath = path.join(CREATIVES_UPLOAD_DIR, diskFileName);
@@ -109,9 +116,9 @@ export async function processAndStoreCreativeFile(
     await fs.writeFile(fullDiskPath, buffer);
 
     const parsed = !isImage ? parseMp4Metadata(buffer) : {};
-    const width = parsed.width || 1080;
-    const height = parsed.height || 1920;
-    const durationSec = isImage ? 0 : (parsed.durationSec || 15);
+    const width = parsed.width || 0;
+    const height = parsed.height || 0;
+    const durationSec = isImage ? 0 : (parsed.durationSec || 0);
 
     return {
         sha256Hash,
@@ -119,10 +126,10 @@ export async function processAndStoreCreativeFile(
         publicUrl: `/uploads/creatives/${encodeURIComponent(diskFileName)}`,
         mediaType: isImage ? 'IMAGE' : 'VIDEO',
         durationSec,
-        durationLabel: isImage ? 'IMG' : formatDuration(durationSec),
+        durationLabel: isImage ? 'IMG' : durationSec ? formatDuration(durationSec) : '—',
         width,
         height,
-        aspectRatio: deriveAspectRatio(width, height),
+        aspectRatio: width && height ? deriveAspectRatio(width, height) : '—',
         sizeLabel: formatSize(buffer.length),
         fileSizeBytes: buffer.length
     };

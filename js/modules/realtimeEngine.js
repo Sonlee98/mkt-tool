@@ -6,7 +6,7 @@
 
 const RealtimeEngine = {
     state: {
-        isRunning: true,
+        isRunning: false,
         backendConnected: false,
         intervalMs: 8000,
         eventSource: null,
@@ -63,6 +63,9 @@ const RealtimeEngine = {
                     this.state.syncCount = data.worker.syncCount;
                 }
                 this.updateHeaderBadge();
+                if (window.App?.state.currentRoute === 'intraday') {
+                    window.IntradayModule?.loadReport({ silent: true });
+                }
             },
 
             onSync: (data) => {

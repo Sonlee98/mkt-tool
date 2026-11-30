@@ -10,7 +10,7 @@ const PackagesModule = {
         filterStatus: 'All',
         wizardStep: 1,
         wizardData: {
-            name: 'AIP922-US-TIER1-SCALE-AUTO-v2',
+            name: '',
             channel: 'Facebook',
             appTemplateId: '',
             campaignTemplateId: '',
@@ -83,10 +83,12 @@ const PackagesModule = {
                                 <th>Kênh</th>
                                 <th>App Template</th>
                                 <th>Campaign Template</th>
+                                <th>Ad Template</th>
                                 <th>Matrix / Budget</th>
                                 <th>Tactic Tự Động</th>
                                 <th>Tài Khoản Quảng Cáo</th>
                                 <th>Trạng Thái</th>
+                                <th>Created Date</th><th>Updated Date</th>
                                 <th>Thao Tác</th>
                             </tr>
                         </thead>
@@ -134,7 +136,7 @@ const PackagesModule = {
         }
 
         if (items.length === 0) {
-            return `<tr><td colspan="9" style="text-align:center; color:var(--text-tertiary);">Không có Package phù hợp.</td></tr>`;
+            return `<tr><td colspan="12" style="text-align:center; color:var(--text-tertiary);">Không có Package phù hợp.</td></tr>`;
         }
 
         return items.map(p => `
@@ -147,6 +149,7 @@ const PackagesModule = {
                 <td><span class="badge ${p.channel === 'Google Ads' ? 'badge-warning' : 'badge-info'}">${this.escapeHtml(p.channel)}</span></td>
                 <td><span class="badge badge-neutral">${this.escapeHtml(p.appTemplate)}</span></td>
                 <td style="font-size: 11.5px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${this.escapeHtml(p.camTemplate)}">${this.escapeHtml(p.camTemplate)}</td>
+                <td>${this.escapeHtml(p.adTemplate)}</td>
                 <td style="font-size: 11.5px;">
                     <strong>${p.adGroupVolume || 1}G × ${p.creativeVolume || 1}C</strong>
                     ${p.budgetLabel ? `<div style="color:var(--text-tertiary);">${this.escapeHtml(p.budgetLabel)}</div>` : ''}
@@ -154,8 +157,12 @@ const PackagesModule = {
                 <td><span class="badge badge-warning">⚡ ${this.escapeHtml(p.tactics)}</span></td>
                 <td style="font-size: 11px; font-family: var(--font-mono);">${this.escapeHtml(p.adAccount)}</td>
                 <td><span class="badge badge-success">● ${this.escapeHtml(p.status)}</span></td>
+                <td>${this.escapeHtml(p.createdDate)}</td><td>${this.escapeHtml(p.updatedDate || p.createdDate)}</td>
                 <td>
                     <button class="btn btn-primary btn-sm" onclick="PackagesModule.deployPackageQuick('${this.escapeHtml(String(p.id))}')">🚀 Deploy</button>
+                    <button data-id="${this.escapeHtml(p.id)}" onclick="PackagesModule.openWizard(this.dataset.id)">Sửa</button>
+                    <button data-id="${this.escapeHtml(p.id)}" onclick="PackagesModule.openWizard(this.dataset.id,true)">Copy</button>
+                    <button data-id="${this.escapeHtml(p.id)}" onclick="PackagesModule.removePackage(this.dataset.id)">Xóa</button>
                 </td>
             </tr>
         `).join('');
@@ -168,7 +175,7 @@ const PackagesModule = {
             const [pkgRes, tmplRes, accRes, tacRes] = await Promise.all([
                 window.PandaWindApi.getPackages(),
                 window.PandaWindApi.getTemplates(),
-                window.PandaWindApi.getAdAccounts(),
+                window.PandaWindApi.request('/api/v1/packages/account-options'),
                 window.PandaWindApi.getTactics()
             ]);
 
@@ -199,6 +206,7 @@ const PackagesModule = {
         const list = this.getPackagesList();
         const body = document.getElementById('packagesTableBody');
         if (body) body.innerHTML = this.renderRows(list);
+        ListPager.mount(body?.closest('table'),'packages');
         const cnt = document.getElementById('packagesCountLabel');
         if (cnt) cnt.textContent = String(list.length);
     },
@@ -319,8 +327,9 @@ const PackagesModule = {
             return `
                 <div class="form-group">
                     <label class="form-label required">Chọn Tài Khoản Quảng Cáo Đích (${ch})</label>
+                    <input type="search" class="form-input" aria-label="Search ad account" placeholder="Search ad account…" oninput="PackagesModule.searchAccounts(this.value)">
                     <select class="form-select" id="pkgInputAccount" onchange="PackagesModule.state.wizardData.adAccountId = this.value">
-                        ${accs.map(a => `<option value="${this.escapeHtml(a.id)}" ${wd.adAccountId === a.id ? 'selected' : ''}>${this.escapeHtml(a.id)} - ${this.escapeHtml(a.name)} (${a.hasToken ? 'Live Token' : 'Server Sandbox'} · ${this.escapeHtml(a.balance)})</option>`).join('')}
+                        ${accs.map(a => `<option value="${this.escapeHtml(a.id)}" ${wd.adAccountId === a.id ? 'selected' : ''}>${this.escapeHtml(a.id)} - ${this.escapeHtml(a.name)} (${this.escapeHtml(a.currency)})</option>`).join('')}
                     </select>
                 </div>
                 <div class="form-group">
@@ -335,6 +344,13 @@ const PackagesModule = {
         return '';
     },
 
+    searchAccounts(term) {
+        const select=document.getElementById('pkgInputAccount');
+        const options=this.state.refs.accounts.filter(a=>a.channel===this.state.wizardData.channel && (a.name+' '+a.id).toLowerCase().includes(term.toLowerCase()));
+        select.replaceChildren(...options.map(a=>new Option(a.id+' - '+a.name+' ('+a.currency+')',a.id)));
+        if(options.some(a=>a.id===this.state.wizardData.adAccountId))select.value=this.state.wizardData.adAccountId;
+        this.state.wizardData.adAccountId=select.value;
+    },
     updateWizardDom() {
         const title = document.getElementById('pkgWizardTitle');
         const sub = document.getElementById('pkgWizardSub');
@@ -362,7 +378,17 @@ const PackagesModule = {
         if (!checked) this.state.wizardData.tacticIds = arr.filter(x => x !== tacticId);
     },
 
-    openWizard() {
+    async removePackage(id) {
+        if(!confirm('Xóa Package đã chọn?')) return;
+        try {await PandaWindApi.request('/api/v1/packages/'+encodeURIComponent(id),{method:'DELETE'});await this.loadData(true);}
+        catch(e){App.showToast(e.message,'danger');}
+    },
+
+    openWizard(id=null,copy=false) {
+        const current = id && this.getPackagesList().find(p=>p.id===id);
+        this.state.editId=copy?null:id;
+        this.state.wizardData=current ? {...current,tacticIds:[...(current.tacticIds||[])],name:current.name+(copy?'_Copy':'')} :
+            {name:'',channel:'Facebook',appTemplateId:'',campaignTemplateId:'',adTemplateId:'',pageTemplateId:'',adAccountId:'',tacticIds:[],namingTemplate:'{product}_{channel}_{geo}_{angle}_{lang}_{pkg_tag}_{acc_short}_{date}_{idx}'};
         this.state.wizardStep = 1;
         this.updateWizardDom();
         const modal = document.getElementById('packageModalBackdrop');
@@ -392,7 +418,7 @@ const PackagesModule = {
         const wd = this.state.wizardData;
         try {
             if (window.PandaWindApi) {
-                await window.PandaWindApi.createPackage({
+                const payload={
                     name: wd.name,
                     channel: wd.channel,
                     appTemplateId: wd.appTemplateId,
@@ -401,8 +427,10 @@ const PackagesModule = {
                     pageTemplateId: wd.channel === 'Facebook' ? wd.pageTemplateId : null,
                     adAccountId: wd.adAccountId,
                     tacticIds: wd.tacticIds,
-                    namingTemplate: wd.namingTemplate
-                });
+                    namingTemplate: wd.namingTemplate,status:wd.status
+                };
+                if(this.state.editId) await PandaWindApi.request('/api/v1/packages/'+encodeURIComponent(this.state.editId),{method:'PUT',body:JSON.stringify(payload)});
+                else await PandaWindApi.createPackage(payload);
                 App.showToast(`Đã lưu Package "${wd.name}" vào PostgreSQL!`, 'success');
                 this.closeWizard();
                 await this.loadData(true);

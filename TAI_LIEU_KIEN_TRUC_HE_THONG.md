@@ -1,4 +1,4 @@
-# Tài Liệu Kiến Trúc Hệ Thống Web (Frontend & Backend) — PandaWind MktPro
+# Tài Liệu Kiến Trúc Hệ Thống Web (Frontend & Backend) — MktPro
 
 **Phạm vi:** Toàn bộ kiến trúc Frontend (Vanilla JS SPA) & Backend (Node.js + TypeScript + Fastify + PostgreSQL) hiện có trong thư mục `mkt-tool/`.  
 **Cập nhật:** 20/11/2026
@@ -7,16 +7,16 @@
 
 ## 1. Tổng Quan Hệ Thống & Công Nghệ (Tech Stack)
 
-PandaWind MktPro được thiết kế theo mô hình **Unified Modular Monolith** tối giản dependency nhằm đạt độ trễ thấp cho Realtime Report & luồng tạo chiến dịch hàng loạt, đồng thời hỗ trợ **Offline Fallback** khi mở file HTML độc lập.
+MktPro được thiết kế theo mô hình **Unified Modular Monolith** tối giản dependency nhằm đạt độ trễ thấp cho Realtime Report & luồng tạo chiến dịch hàng loạt; dashboard và bản HTML đóng gói dùng chung phiên đăng nhập trên Fastify.
 
 | Tầng | Công nghệ / Thành phần | Ghi chú kỹ thuật |
 | :--- | :--- | :--- |
 | **Frontend (FE)** | **Vanilla JS (ES6+) + HTML5 + CSS3** | Không cần Node bundler (Webpack/Vite); 19 file JS gắn namespace lên `window.*`; biểu đồ SVG/Canvas tự dựng trong `js/charts.js` |
-| **Offline Bundle** | **PowerShell Bundler (`build_bundle.ps1`)** | Gộp `index.html` + `css/style.css` + 19 file JS thành duy nhất 1 file `MKTPRO_APP.html` |
+| **HTML Bundle** | **PowerShell Bundler (`build_bundle.ps1`)** | Gộp `index.html` + `css/style.css` + 19 file JS thành duy nhất 1 file `MKTPRO_APP.html` |
 | **Backend (BE)** | **Node.js + TypeScript + Fastify v5** | Chỉ 5 runtime dependencies (`fastify`, `@fastify/cors`, `@fastify/static`, `pg`, `dotenv`); chạy trực tiếp bằng `tsx` tại cổng `4000` |
 | **Realtime Transport** | **Server-Sent Events (`EventSource`)** | Endpoint `/api/v1/realtime/stream` đẩy sự kiện realtime một chiều từ Server xuống Browser qua `SseHub` |
 | **Database** | **PostgreSQL 17 (`postgres:17-alpine`)** | Chạy trong Docker container `pandawind-mktpro-db` cổng `5434`, truy vấn SQL thuần qua `pg.Pool` (`max: 15`) |
-| **Media Storage** | **Local Disk + Public URL Proxy** | Lưu file binary upload (tối đa `250MB`) tại `backend/uploads/creatives/`, phục vụ qua `/uploads/` |
+| **Media Storage** | **Local Disk + kiểm tra quyền tải tệp** | Lưu file binary upload (tối đa `250MB`) tại `backend/uploads/creatives/`, phục vụ qua `/uploads/` |
 
 ### Sơ Đồ Kiến Trúc Tổng Thể
 
@@ -27,9 +27,9 @@ flowchart TB
         Router["App Controller (js/app.js - 14 Routes)"]
         Modules["15 Feature Modules (js/modules/*.js)"]
         ApiClient["PandaWindApi Client + EventSource SSE (js/api.js)"]
-        StaticData["Offline Fallback Data (window.PANDAWIND_DATA)"]
+        Login["login.html · tài khoản MktPro"]
         UI --> Router --> Modules --> ApiClient
-        Modules -.->|"Offline fallback"| StaticData
+        Login -->|"Cookie phiên"| UI
     end
 
     subgraph Fastify["Backend Server (Fastify v5 - Port 4000)"]
@@ -83,7 +83,7 @@ mkt-tool/
 ├── css/
 │   └── style.css                       # Toàn bộ Design System, Dark/Light tokens, bảng, modal, pill realtime
 ├── js/
-│   ├── data.js                         # Dữ liệu mẫu & Fallback Data (window.PANDAWIND_DATA) + biến cấu hình
+│   ├── data.js                         # Trạng thái ban đầu của giao diện (window.PANDAWIND_DATA) + biến cấu hình
 │   ├── api.js                          # HTTP Fetch Client + Native SSE EventSource (window.PandaWindApi)
 │   ├── charts.js                       # Thư viện vẽ biểu đồ SVG/Canvas thuần không phụ thuộc ngoài
 │   ├── app.js                          # Controller trung tâm: Router 14 trang, Currency, Search Ctrl+K, Toast
@@ -150,7 +150,7 @@ mkt-tool/
 
 ### 3.1. Cơ chế Nạp & Khởi tạo (`index.html` & `js/app.js`)
 Frontend hoạt động hoàn toàn không cần bước biên dịch npm (`zero-build`). Thứ tự `<script>` trong [index.html](./index.html) và [build_bundle.ps1](./build_bundle.ps1) được khóa cứng theo dependency graph:
-1. `js/data.js`: Tạo dữ liệu mẫu offline `window.PANDAWIND_DATA` (sản phẩm, bộ lọc, thông báo, fallback tables).
+1. `js/data.js`: Tạo cấu hình và các danh sách trống trong `window.PANDAWIND_DATA`.
 2. `js/api.js`: Khởi tạo `window.PandaWindApi` (REST + SSE client).
 3. `js/charts.js`: Cung cấp hàm vẽ biểu đồ line/bar/area cho các trang báo cáo.
 4. `js/modules/*.js` (15 module): Mỗi file đăng ký lên `window.<ModuleName>` với giao diện thống nhất `{ render(), initCharts?(), ... }`.
@@ -167,11 +167,12 @@ Frontend hoạt động hoàn toàn không cần bước biên dịch npm (`zero
   - **Currency Toggle** (`VND` $\leftrightarrow$ `USD`) gọi lại `renderRoute()` để quy đổi toàn bộ bảng & KPI theo tỷ giá `exchangeRateVnd` từ Backend (`25,718`).
   - **Realtime Pill (`#realtimeHeaderBadge`)**: Hiển thị trạng thái `LIVE SYNC` / `PAUSED` / `OFFLINE` và mở **Telemetry Modal** khi click.
 
-### 3.3. Tầng Giao Tiếp API & Cơ Chế Offline Fallback (`js/api.js`)
-- **Tự nhận diện môi trường (`DEFAULT_BASE`)**:
-  - Nếu đang mở trên `http://...:4000` (do Fastify phục vụ trực tiếp), `baseUrl = ''` (same-origin, không dính CORS).
-  - Nếu mở qua Live Server khác port hoặc mở trực tiếp file `MKTPRO_APP.html` (`file://`), tự động trỏ tới `http://localhost:4000`.
-- **Offline Fallback**: Mọi phương thức `request()` đặt timeout `15s` và cập nhật cờ `isBackendOnline`. Nếu Backend chưa bật, các màn hình sẽ bắt lỗi an toàn và rơi về dữ liệu tĩnh trong `window.PANDAWIND_DATA` thay vì treo giao diện.
+### 3.3. Truy cập web, API và luồng realtime
+
+Fastify phục vụ `/login.html`, dashboard và API cùng origin. Khi người dùng gửi tên đăng nhập và mật khẩu, `POST /api/v1/auth/login` kiểm tra mật khẩu bằng scrypt rồi đặt cookie `mkt_session` có `HttpOnly`, `SameSite=Strict` và thời hạn 8 giờ. PostgreSQL lưu bản băm token phiên trong `web_sessions`. Cookie có thuộc tính `Secure` khi yêu cầu dùng HTTPS, `NODE_ENV=production` hoặc `COOKIE_SECURE=true`.
+
+Dashboard gọi `GET /api/v1/auth/me` trước khi khởi tạo. Backend kiểm tra trạng thái tài khoản, phiên và vai trò trên các API nghiệp vụ. Luồng SSE kiểm tra lại quyền trước khi gửi sự kiện. Creative `PRIVATE` chỉ hiển thị và tải được đối với chủ sở hữu hoặc quản trị viên. `POST /api/v1/auth/logout` xóa phiên hiện tại. Hướng dẫn vận hành nằm trong [phần tài khoản của README](README.md#tài-khoản-và-đăng-nhập).
+
 - **Event Bus nội bộ trên SSE (`connectRealtimeStream`)**: Lắng nghe `/api/v1/realtime/stream` và phân phối 5 sự kiện tới mọi module đã đăng ký qua `PandaWindApi.on(...)`:
   - `connected`: Kết nối SSE thành công kèm trạng thái `SyncWorker`.
   - `intraday_sync`: Có bản ghi metrics mới $\rightarrow$ `RealtimeEngine` & `IntradayModule` tự động làm mới KPI, biểu đồ 24h và bảng cây.
@@ -196,8 +197,8 @@ Frontend hoạt động hoàn toàn không cần bước biên dịch npm (`zero
 1. `config.ts` nạp `.env` (`PORT=4000`, `DATABASE_URL`, `TIMEZONE=Asia/Ho_Chi_Minh`, `SYNC_WORKER_INTERVAL_MS=8000`, `EXCHANGE_RATE_VND=25718`, `PLATFORM_FEE_RATE=0.0155`).
 2. `ensureDatabaseReady()` trong `pool.ts`:
    - Cấu hình Type Parser PostgreSQL: `DATE (1082)` giữ nguyên chuỗi `YYYY-MM-DD`, `NUMERIC (1700)` sang `float`, `INT8 (20)` sang `integer`.
-   - Chạy idempotent SQL từ `schema.sql` rồi `seedIfEmpty()`, tiếp tục chạy `schema_bulk.sql` rồi `seedBulkIfEmpty()` (tạo dữ liệu 4 ngày `T-3` $\rightarrow$ `T0` theo từng giờ `00–23` và bộ template/creative mẫu nếu DB trống).
-3. `server.ts` đăng ký binary content parser (`/^video\/|^image\/|^application\/octet-stream/`, giới hạn `250MB`), `@fastify/cors`, 9 nhóm routes (`/api/v1/*`), 2 endpoint static (`/uploads/` cho media và `/` cho Frontend), sau đó khởi động `syncWorker` và `bulkLaunchWorker`.
+   - Áp dụng `schema.sql`, `schema_bulk.sql` và `schema_reports.sql`. Dữ liệu mẫu chỉ được nạp khi bộ kiểm thử yêu cầu fixture.
+3. `server.ts` đăng ký bộ đọc upload, lớp xác thực, các route nghiệp vụ và route tải creative kiểm tra quyền trước khi trả tệp.
 
 ### 4.2. Thiết Kế Cơ Sở Dữ Liệu PostgreSQL (17 Bảng)
 
@@ -291,8 +292,8 @@ sequenceDiagram
 | Tác vụ | Thư mục chạy | Lệnh thực thi | Mục đích & Kết quả |
 | :--- | :--- | :--- | :--- |
 | **1. Dựng Database** | `mkt-tool/` | `docker compose up -d` | Khởi chạy PostgreSQL 17 (`pandawind-mktpro-db`, cổng `5434`) |
-| **2. Chạy Backend Dev** | `mkt-tool/backend/` | `npm run dev` *(hoặc `npm run start`)* | Chạy server tại `http://localhost:4000`, tự migrate + seed DB |
+| **2. Chạy Backend Dev** | `mkt-tool/backend/` | `npm run dev` *(hoặc `npm run start`)* | Chạy server tại `http://localhost:4000`, tự cập nhật schema DB |
 | **3. Kiểm tra TypeScript** | `mkt-tool/backend/` | `npm run build` | Kiểm tra biên dịch `tsc` toàn bộ mã nguồn Backend |
 | **4. Test E2E Realtime** | `mkt-tool/backend/` | `npm run verify` | Chạy `src/verify.ts` (10 bước: Health, Intraday KPI/Filters, Webhook Ingest, Create Campaign + Search, Import CSV, Export CSV, Ad Account Sync, SSE + Worker Trigger, Frontend Static Hosting) |
 | **5. Test E2E Bulk Launch** | `mkt-tool/backend/` | `npm run verify:bulk` | Chạy `src/verifyBulk.ts` (9 checks trong 8 khối: Seeded APIs, Cross-Validation Package/UAC, Binary MP4 Upload + SHA-256 + Static Serving, Matrix Preview Math, Idempotent Bulk Launch + SSE Saga, Media Cache Hit, Simulated Fail & Checkpoint Retry, Intraday Integration) |
-| **6. Build Offline HTML** | `mkt-tool/` | `powershell -ExecutionPolicy Bypass -File .\build_bundle.ps1` | Đóng gói `MKTPRO_APP.html` và kiểm tra lại bằng `verify_bundle.ps1` |
+| **6. Build HTML bundle** | `mkt-tool/` | `powershell -ExecutionPolicy Bypass -File .\build_bundle.ps1` | Đóng gói `MKTPRO_APP.html` và kiểm tra lại bằng `verify_bundle.ps1` |

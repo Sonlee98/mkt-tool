@@ -9,6 +9,9 @@
     "build": "tsc",
     "verify": "tsx src/verify.ts",
     "verify:bulk": "tsx src/verifyBulk.ts",
+    "verify:launch-report": "tsx src/verifyLaunchReport.ts",
+    "verify:marketing": "tsx src/verifyMarketing.ts",
+    "demo:marketing": "tsx src/verifyMarketing.ts --local --preview",
     "verify:prod": "tsx src/verifySecurityAndGuardrails.ts"
   },
   "dependencies": {
